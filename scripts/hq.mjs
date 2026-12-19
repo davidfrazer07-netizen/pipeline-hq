@@ -1,0 +1,102 @@
+// Pipeline HQ bridge for Claude Code runs on this Mac. Reads and writes data/hq.enc.json in the pipeline-hq repo.
+//   node hq.mjs inbox                       unread messages from Dave (JSON)
+//   node hq.mjs show                        team cards and open "needs Dave" items (JSON)
+//   node hq.mjs post '<json array>'         add updates: [{agent, kind, title, body, needsDave}]
+//   node hq.mjs card <agent> '<json>'       update a card: {status, statusText, focus}
+//   node hq.mjs read <msgId> [...]          mark messages answered
+//   node hq.mjs done <updateId> [...]       mark "needs Dave" items done
+//   node hq.mjs knowledge                   sync ~/Projects/pipeline-cxo/KNOWLEDGE.md into HQ (encrypted)
+//   node hq.mjs files                       list files Dave attached (id, name, to, note)
+//   node hq.mjs file <id>                   decrypt a file to ~/Projects/pipeline-cxo/files/ and print its path
+//   node hq.mjs attach <path> [agent]       attach a local file (encrypted) so the dashboard and engine see it
+//   node hq.mjs seed <team> <updates> <inbox>  one-off import of claude.ai exports
+// Run: ELECTRON_RUN_AS_NODE=1 "/Applications/Visual Studio Code.app/Contents/MacOS/Code" ~/Projects/pipeline-hq/scripts/hq.mjs <cmd>
+// Passphrase: macOS Keychain item "eva-passphrase" (HQ uses the EVA passphrase). Never printed.
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { encryptJSON, decryptJSON } from '../assets/crypto.js';
+
+const REPO = fileURLToPath(new URL('..', import.meta.url));
+const FILE = `${REPO}data/hq.enc.json`;
+const git = (...a) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const out = (o) => console.log(JSON.stringify(o, null, 2));
+const die = (m) => { console.error('Error: ' + m); process.exit(1); };
+const PASS = process.env.HQ_PASSPHRASE || (() => {
+  try { return execFileSync('security', ['find-generic-password', '-s', 'eva-passphrase', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
+  catch { die('Passphrase not in Keychain (item eva-passphrase)'); }
+})();
+const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research'];
+const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];
+const load = async () => existsSync(FILE) ? decryptJSON(JSON.parse(await readFile(FILE, 'utf8')), PASS) : { team: {}, updates: {}, inbox: {} };
+const hasRemote = () => { try { return !!git('remote'); } catch { return false; } };
+
+async function change(message, mutate) {
+  for (let i = 0; i < 4; i++) {
+    if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main');
+    const d = await load();
+    const r = await mutate(d);
+    await writeFile(FILE, JSON.stringify(await encryptJSON(d, PASS)) + '\n');
+    git('add', 'data/hq.enc.json');
+    git('commit', '-q', '-m', message);
+    if (!hasRemote()) return r;
+    try { git('push', '-q', 'origin', 'main'); return r; } catch { git('reset', '-q', '--hard', 'origin/main'); }
+  }
+  die('Could not push after 4 tries');
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === 'inbox') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out(Object.entries(d.inbox).filter(([, m]) => !m.read).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.ts - b.ts)); }
+else if (cmd === 'show') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out({ team: d.team, needsDave: Object.entries(d.updates).filter(([, u]) => u.needsDave && !u.done).map(([id, u]) => ({ id, agent: u.agent, title: u.title })) }); }
+else if (cmd === 'knowledge') {
+  const src = args[0] || `${process.env.HOME}/Projects/pipeline-cxo/KNOWLEDGE.md`;
+  const text = await readFile(src, 'utf8');
+  out(await change('HQ: sync team knowledge', (d) => { d.knowledge = text; d.knowledgeAt = Date.now(); return { synced: src, chars: text.length }; }));
+}
+else if (cmd === 'files') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out(Object.entries(d.files || {}).filter(([, f]) => !f.removed).map(([id, f]) => ({ id, name: f.name, to: f.to, note: f.note, size: f.size, readable: !!f.text, ts: new Date(f.ts).toISOString() }))); }
+else if (cmd === 'file') {
+  if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main');
+  const id = args[0]; if (!/^f[\w]+$/.test(id || '')) die('Give a file id from "files"');
+  const f = await decryptJSON(JSON.parse(await readFile(`${REPO}data/files/${id}.enc.json`, 'utf8')), PASS);
+  const dir = `${process.env.HOME}/Projects/pipeline-cxo/files`, dest = `${dir}/${id}-${f.name.replace(/[\/\\:]/g, '_')}`;
+  execFileSync('mkdir', ['-p', dir]); await writeFile(dest, Buffer.from(f.b64, 'base64'));
+  out({ path: dest });
+}
+else if (cmd === 'attach') {
+  const src = args[0]; if (!src || !existsSync(src)) die('File not found');
+  const to = AGENTS.includes(args[1]) ? args[1] : 'all';
+  const buf = await readFile(src), name = src.split('/').pop();
+  const id = 'f' + Date.now() + Math.random().toString(36).slice(2, 6);
+  const text = /\.(txt|md|csv|tsv|json|html?)$/i.test(name) ? buf.toString('utf8').slice(0, 30000) : '';
+  execFileSync('mkdir', ['-p', `${REPO}data/files`]);
+  await writeFile(`${REPO}data/files/${id}.enc.json`, JSON.stringify(await encryptJSON({ name, type: '', b64: buf.toString('base64') }, PASS)));
+  git('add', `data/files/${id}.enc.json`);
+  out(await change('HQ: attach file', (d) => { d.files ||= {}; d.files[id] = { name, type: '', size: buf.length, ts: Date.now(), to, note: args.slice(2).join(' '), text }; return { id }; }));
+}
+else if (cmd === 'post') {
+  const list = [].concat(JSON.parse(args[0] || '[]'));
+  out(await change(`HQ: ${list.length} update(s)`, (d) => {
+    const now = Date.now(); const ids = [];
+    list.forEach((u, i) => {
+      if (!AGENTS.includes(u.agent) || !u.title) return;
+      const id = `u${now + i}-${u.agent}`; ids.push(id);
+      d.updates[id] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: String(u.title).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: 'claude-code' };
+      if (d.team[u.agent]) d.team[u.agent].lastUpdate = now + i;
+    });
+    return { posted: ids };
+  }));
+}
+else if (cmd === 'card') {
+  const [agent, json] = args; if (!AGENTS.includes(agent)) die('unknown agent');
+  out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
+}
+else if (cmd === 'read' || cmd === 'done') {
+  out(await change(`HQ: ${cmd} ${args.length}`, (d) => { const col = cmd === 'read' ? 'inbox' : 'updates', k = cmd === 'read' ? 'read' : 'done'; const hit = []; for (const id of args) if (d[col][id]) { d[col][id][k] = true; hit.push(id); } return { [k]: hit }; }));
+}
+else if (cmd === 'seed') {
+  const parse = async (f) => Object.fromEntries((await readFile(f, 'utf8')).split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)).filter((x) => x.id && x.data).map((x) => [x.id, x.data]));
+  const [t, u, m] = args;
+  out(await change('HQ: import from claude.ai dashboard', async (d) => { d.team = await parse(t); d.updates = await parse(u); d.inbox = await parse(m); return { team: Object.keys(d.team).length, updates: Object.keys(d.updates).length, inbox: Object.keys(d.inbox).length }; }));
+}
+else die('commands: inbox | show | post | card | read | done | seed');
