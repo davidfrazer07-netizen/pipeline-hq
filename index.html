@@ -106,7 +106,11 @@ select{font:16px Archivo,sans-serif;min-height:44px;padding:0 10px;border:2px so
 #feed li.open .body{display:block;-webkit-line-clamp:unset;overflow:visible}
 #feed .more{font:600 13px Archivo,sans-serif;color:var(--mute);margin-top:4px;display:inline-block}
 @media(max-width:600px){#feed li{grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px 0}#feed .mono{width:34px;height:34px;font-size:15px}#feed h3{font-size:16px;margin:2px 0 3px}#feed .body{-webkit-line-clamp:2;font-size:15px}#feed .meta{font-size:12px}}
-#fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;min-height:56px;padding:0 22px;background:var(--red);border:0;color:#fff;font:700 16px Archivo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer}
+#fab{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;width:60px;height:60px;border-radius:50%;border:0;padding:0;background:var(--red);color:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35),0 10px 24px rgba(228,0,43,.35);cursor:pointer;-webkit-tap-highlight-color:transparent}
+#fab svg{width:32px;height:32px;display:block}
+#fab:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(hover:hover){#fab:hover{background:#c80026}}
+@media(prefers-reduced-motion:no-preference){#fab{transition:transform .15s ease,background .15s}#fab:active{transform:scale(.92)}}
 #fab[hidden]{display:none}
 #sheet{position:fixed;z-index:40;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 40px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--bg);border:4px solid var(--line);padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #sheet[hidden]{display:none}
@@ -205,7 +209,7 @@ footer{border-top:4px solid var(--line);padding:16px 0 28px;font-size:13px;color
     <ul id="files"><li class="empty" style="border:0;padding:0">No files yet. Attach one with a message.</li></ul>
   </aside>
 </div></main>
-<button id="fab" type="button" aria-haspopup="dialog">Message</button>
+<button id="fab" type="button" aria-haspopup="dialog" aria-label="Message the team" title="Message the team"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M5 5.5h18a2.5 2.5 0 0 1 2.5 2.5v10.5A2.5 2.5 0 0 1 23 21H12.2l-5.4 4.3c-.5.4-1.3 0-1.3-.6V21H5a2.5 2.5 0 0 1-2.5-2.5V8A2.5 2.5 0 0 1 5 5.5z" fill="#fff"/><circle cx="9.2" cy="13.3" r="1.55" fill="var(--red)"/><circle cx="14" cy="13.3" r="1.55" fill="var(--red)"/><circle cx="18.8" cy="13.3" r="1.55" fill="var(--red)"/></svg></button>
 <div id="sheet" role="dialog" aria-label="Message the team" hidden>
     <h2>Message the team <button type="button" class="x" id="sheetx" aria-label="Close">×</button></h2>
     <form id="send">
@@ -490,6 +494,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797721325"></script>
+<script type="module" src="assets/hq.js?v=1797721609"></script>
 </body>
 </html>
