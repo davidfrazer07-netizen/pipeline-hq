@@ -58,25 +58,35 @@ const free = ((await (await fetch('https://openrouter.ai/api/v1/models')).json()
   .filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && !SKIP.test(m.id) && (m.context_length || 0) >= 32000 && Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0).map((m) => m.id);
 const models = [...new Set([...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p))), ...free])].slice(0, 5).concat('openrouter/free');
 let out = null, used = '';
-for (const model of models) {
-  try {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST',
-      headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ Sherlock' },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 3000 }) });
-    if (!res.ok) { console.log(model, res.status); if (res.status === 429) await new Promise((r) => setTimeout(r, 4000)); continue; }
-    const t = (await res.json()).choices?.[0]?.message?.content || '';
-    out = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); used = model; break;
-  } catch (e) { console.log(model, e.message); }
+for (let pass = 0; pass < 2 && !out; pass++) {
+  if (pass) { console.log('All models busy; waiting 25s and trying again'); await new Promise((r) => setTimeout(r, 25000)); }
+  for (const model of models) {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST',
+        headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ Sherlock' },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 2000 }) });
+      const raw = await res.text();
+      if (!res.ok) { console.log(model, res.status, raw.slice(0, 160).replace(/\s+/g, ' ')); if (/per-day/i.test(raw)) { pass = 9; break; } continue; }
+      const t = JSON.parse(raw).choices?.[0]?.message?.content || '';
+      out = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); used = model; break;
+    } catch (e) { console.log(model, e.message); }
+  }
 }
-if (!out) { console.log('No model answered'); process.exit(1); }
-
+if (!out) {
+  // Fallback with no model: newest Bengaluru/Karnataka headlines per section, straight from the feeds.
+  console.log('No model answered: posting headlines from the feeds');
+  const local = (it) => /bengaluru|bangalore|karnataka|k-rera/i.test(it.title);
+  const top = (type, n) => list.map((it, i) => ({ it, n: i + 1 })).filter(({ it }) => it.type === type && (type === 'rera' || local(it))).slice(0, n)
+    .map(({ it, n }) => ({ n, line: it.title.replace(/ - [^-]+$/, '') }));
+  out = { launches: top('launch', 4), rera: top('rera', 3), market: top('market', 3), pipeline: [] }; used = 'feeds only (free models busy)';
+}
 // Verifier: keep only picks that point at a real story; links come from the feed.
 const pick = (arr, max) => (Array.isArray(arr) ? arr : []).filter((p) => Number.isInteger(p?.n) && list[p.n - 1] && p.line).slice(0, max);
 const sec = { launches: pick(out.launches, 4), rera: pick(out.rera, 3), market: pick(out.market, 3), pipeline: pick(out.pipeline, 2) };
 const total = sec.launches.length + sec.rera.length + sec.market.length;
 if (!total) { console.log('Model picked nothing usable'); process.exit(0); }
 const line = (p) => `- ${String(p.line).replace(/\s+/g, ' ').slice(0, 160)} ${list[p.n - 1].link}`;
-const body = [`Fable: GOAL MET (${total} stories from today's news, every link from the source feed)`,
+const body = [used.startsWith('feeds only') ? `Fable: PARTIALLY MET (free AI models were busy, so these are today's headlines without the "for Pipeline" notes)` : `Fable: GOAL MET (${total} stories from today's news, every link from the source feed)`,
   sec.launches.length && 'New projects:', ...sec.launches.map(line),
   sec.rera.length && 'RERA:', ...sec.rera.map(line),
   sec.market.length && 'Market:', ...sec.market.map(line),
