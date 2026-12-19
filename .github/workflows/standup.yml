@@ -1,4 +1,4 @@
-name: 9am standup
+name: 9am standup (Sherlock brief, then team)
 on:
   schedule:
     - cron: '30 3 * * *'   # 09:00 IST
@@ -17,6 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Sherlock market brief
+        env:
+          HQ_PASSPHRASE: ${{ secrets.HQ_PASSPHRASE }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: node engine/sherlock.mjs || echo "Sherlock failed; standup continues"
       - name: Run standup
         env:
           HQ_PASSPHRASE: ${{ secrets.HQ_PASSPHRASE }}

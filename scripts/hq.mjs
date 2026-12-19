@@ -27,7 +27,7 @@ const PASS = process.env.HQ_PASSPHRASE || (() => {
   try { return execFileSync('security', ['find-generic-password', '-s', 'eva-passphrase', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
   catch { die('Passphrase not in Keychain (item eva-passphrase)'); }
 })();
-const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research'];
+const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research', 'sherlock'];
 const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];
 const load = async () => existsSync(FILE) ? decryptJSON(JSON.parse(await readFile(FILE, 'utf8')), PASS) : { team: {}, updates: {}, inbox: {} };
 const hasRemote = () => { try { return !!git('remote'); } catch { return false; } };
