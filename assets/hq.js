@@ -230,6 +230,22 @@ $('login').addEventListener('submit', async (e) => {
   catch (err) { if (was) saveConn(was); $('lg-msg').textContent = err.message; }
 });
 
+// Self-update: home-screen apps on iPhone keep old pages, so check for a newer build and reload into it.
+const BUILD = document.querySelector('meta[name="hq-build"]')?.content || '';
+async function checkBuild() {
+  try {
+    const html = await (await fetch(`./?build=${Date.now()}`, { cache: 'no-store' })).text();
+    const live = (html.match(/name="hq-build" content="(\d+)"/) || [])[1];
+    if (live && BUILD && live !== BUILD && !sessionStorage.getItem('hq.reloaded.' + live)) {
+      sessionStorage.setItem('hq.reloaded.' + live, '1');
+      location.replace(location.pathname + '?v=' + live);
+    }
+  } catch { /* offline */ }
+}
+checkBuild();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBuild(); });
+setInterval(checkBuild, 300000);
+
 let started = false;
 async function start() {
   started = true;
