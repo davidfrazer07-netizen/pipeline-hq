@@ -63,13 +63,14 @@ for (const model of ordered) {
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST',
       headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ standup' },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 6000 }) });
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 8000, reasoning: { effort: 'low' } }) });
     if (!res.ok) { console.log(model, res.status); if (res.status === 429) await new Promise((r) => setTimeout(r, 4000)); continue; }
-    const t = (await res.json()).choices?.[0]?.message?.content || '';
+    const msg = (await res.json()).choices?.[0]?.message || {}; const t = msg.content?.includes('{') ? msg.content : (msg.reasoning || msg.content || '');
+    if (!t.includes('{')) { console.log(model, 'empty answer'); continue; }
     out = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); used = model; break;
   } catch (e) { console.log(model, e.message); }
 }
-if (!out) { console.log('No model answered'); process.exit(1); }
+if (!out) { console.log('No model answered: no standup posts today'); process.exit(0); }
 
 const ids = new Set(Object.keys(d.team));
 const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];

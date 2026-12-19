@@ -190,14 +190,14 @@ async function ask(prompt, opts = {}) {
       res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST', signal: opts.signal,
         headers: { Authorization: `Bearer ${c.orKey}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ' },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 6000 }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 8000, reasoning: { effort: 'low' } }),
       });
     } catch (e) { if (e.name === 'AbortError') throw e; lastErr = e; continue; }
     const j = await res.json().catch(() => ({}));
     const msg = String(j?.error?.message || '');
     if (res.status === 401) throw Object.assign(new Error('OpenRouter refused the key. Check it in Settings.'), { code: 'bad_key' });
     if (/per-day|daily/i.test(msg)) throw Object.assign(new Error(msg), { code: 'daily_limit' });
-    const text = j?.choices?.[0]?.message?.content || '';
+    const m0 = j?.choices?.[0]?.message || {}; const text = (opts.json && !String(m0.content || '').includes('{') ? m0.reasoning : m0.content) || m0.content || '';
     if (!res.ok || !text) { console.log('[HQ] model skipped', model, res.status, msg.slice(0, 120)); lastErr = Object.assign(new Error(msg || `OpenRouter ${res.status}`), { code: res.status === 429 ? 'rate_limited' : 'model_failed' }); continue; }
     if (opts.json) { try { const out = parseJSON(text); remember(j.model || model); return { out, model }; } catch { console.log('[HQ] model gave no JSON', model); lastErr = Object.assign(new Error('bad JSON'), { code: 'model_failed' }); continue; } }
     remember(j.model || model);

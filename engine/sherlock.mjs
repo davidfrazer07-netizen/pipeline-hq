@@ -64,10 +64,11 @@ for (let pass = 0; pass < 2 && !out; pass++) {
     try {
       const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST',
         headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ Sherlock' },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 2000 }) });
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 8000, reasoning: { effort: 'low' } }) });
       const raw = await res.text();
       if (!res.ok) { console.log(model, res.status, raw.slice(0, 160).replace(/\s+/g, ' ')); if (/per-day/i.test(raw)) { pass = 9; break; } continue; }
-      const t = JSON.parse(raw).choices?.[0]?.message?.content || '';
+      const msg = JSON.parse(raw).choices?.[0]?.message || {}; const t = msg.content?.includes('{') ? msg.content : (msg.reasoning || msg.content || '');
+      if (!t.includes('{')) { console.log(model, 'empty answer'); continue; }
       out = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); used = model; break;
     } catch (e) { console.log(model, e.message); }
   }

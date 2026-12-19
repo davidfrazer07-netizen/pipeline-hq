@@ -27,7 +27,9 @@ jobs:
           HQ_PASSPHRASE: ${{ secrets.HQ_PASSPHRASE }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: node engine/standup.mjs
+        continue-on-error: true
       - name: Save
+        if: always()
         run: |
           git config user.name "pipeline-hq"
           git config user.email "pipeline-hq@users.noreply.github.com"
