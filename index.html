@@ -376,7 +376,7 @@ Reply with JSON only, no prose, in exactly this shape:
 At most 6 updates.`;
       const opts={signal:ctl.signal};if(search)opts.webSearch=true;
       let out;
-      try{out=await sample.json(prompt,opts)}catch(err){if(err?.code==='not_granted')throw err;const r=await sample(prompt,opts);out=JSON.parse(String(r.text).replace(/^[^{]*/,'').replace(/[^}]*$/,''))}
+      out=await sample.json(prompt,opts);
       const ids=new Set(team.map(a=>a.id));const now=Date.now();
       const ups=(out?.updates||[]).filter(u=>ids.has(u.agent)&&u.title).slice(0,6);
       for(const [i,u] of ups.entries())await db.doc(`updates/u${now+i}-${u.agent}`).set({agent:u.agent,kind:kinds[u.kind]?u.kind:'update',title:String(u.title).slice(0,140),body:String(u.body||'').slice(0,4000),ts:now+i,needsDave:!!u.needsDave,done:false,source:'engine'});
@@ -386,7 +386,7 @@ At most 6 updates.`;
       for(const id of (out?.resolved||[]))if(open.some(u=>u.id===id))await db.doc('updates/'+id).update({done:true});
       live(true,ups.length?`Done. ${ups.length} new update${ups.length>1?'s':''}.`:'Done. Nothing new to report.');
     }catch(err){
-      live(false,err?.code==='not_granted'?'Add your OpenRouter key in Settings to use the engine.':err?.code==='rate_limited'?'Claude is busy. Try again in a minute.':err?.name==='AbortError'?'The engine took too long. Try again.':'The engine hit a problem. Try again.');
+      live(false,err?.code==='not_granted'?'Add your OpenRouter key in Settings to use the engine.':err?.code==='bad_key'?'OpenRouter refused the key. Check it in Settings.':err?.code==='daily_limit'?'You have used today\'s free OpenRouter requests. It resets tomorrow (adding $10 of credit raises the free limit to 1,000 a day).':err?.code==='rate_limited'?'All free models are busy right now. Try again in a minute.':err?.code==='model_failed'?'The free models did not give a usable answer. Try again.':err?.name==='AbortError'?'The engine took too long. Try again.':'The engine hit a problem. Try again.');
       console.log('[HQ] engine error',err?.code||err);
     }finally{clearInterval(tick);clearTimeout(kill);busy=false;btn.disabled=false;btn.textContent='Start engine'}
   });
@@ -459,6 +459,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js"></script>
+<script type="module" src="assets/hq.js?v=1797721097"></script>
 </body>
 </html>

@@ -53,18 +53,18 @@ Reply with JSON only:
 "answered":["message ids"],"resolved":["waiting item ids now settled"]}
 At most 8 updates.`;
 
-const PREFERRED = ['deepseek/', 'meta-llama/llama-3.3', 'qwen/', 'google/gemma', 'mistralai/', 'nvidia/'];
-const models = ((await (await fetch('https://openrouter.ai/api/v1/models')).json()).data || [])
-  .filter((m) => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0 && (m.context_length || 0) >= 32000);
-const ordered = [...PREFERRED.flatMap((p) => models.filter((m) => m.id.startsWith(p))), ...models].map((m) => m.id).filter((v, i, a) => a.indexOf(v) === i);
-
+const PREFERRED = ['z-ai/glm', 'nvidia/nemotron-3-ultra', 'google/gemma-4-31b', 'nvidia/nemotron-3.5-super', 'prime-intellect/', 'google/gemma', 'deepseek/', 'qwen/', 'meta-llama/', 'mistralai/', 'nvidia/'];
+const SKIP = /lyria|toolcall|lfm-|nano|1\.7b|3b-|vl-mini/i;
+const free = ((await (await fetch('https://openrouter.ai/api/v1/models')).json()).data || [])
+  .filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && !SKIP.test(m.id) && (m.context_length || 0) >= 32000 && Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0).map((m) => m.id);
+const ordered = [...new Set([...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p) || id.startsWith('~' + p))), ...free])].slice(0, 5).concat('openrouter/free');
 let out = null, used = '';
-for (const model of ordered.slice(0, 5)) {
+for (const model of ordered) {
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST',
       headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ standup' },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 6000 }) });
-    if (!res.ok) { console.log(model, res.status); continue; }
+    if (!res.ok) { console.log(model, res.status); if (res.status === 429) await new Promise((r) => setTimeout(r, 4000)); continue; }
     const t = (await res.json()).choices?.[0]?.message?.content || '';
     out = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); used = model; break;
   } catch (e) { console.log(model, e.message); }

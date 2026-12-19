@@ -3,7 +3,7 @@
 // This module gives the dashboard the same small API it had on claude.ai:
 //   db.collection(name).orderBy().limit().onSnapshot(cb)   db.doc('col/id').set(obj) / .update(obj)
 //   sample.json(prompt)  → OpenRouter (free models first), key kept only in this browser
-import { encryptJSON, decryptJSON } from './crypto.js';
+import { encryptJSON, decryptJSON } from './crypto.js?v=1797721097';
 
 const OWNER = 'davidfrazer07-netizen', REPO = 'pipeline-hq', PATH = 'data/hq.enc.json';
 const BASE = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
@@ -164,34 +164,50 @@ const files = {
 // What the team already knows (synced from Dave's Pipeline & Co. folder by Claude Code) and attached files' text.
 const kb = () => ({ knowledge: data.knowledge || '', files: Object.entries(data.files || {}).filter(([, f]) => !f.removed).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.ts - a.ts) });
 
-// ---------- Start engine via OpenRouter ----------
-const PREFERRED = ['deepseek/', 'meta-llama/llama-3.3', 'qwen/', 'google/gemma', 'mistralai/', 'nvidia/'];
-async function pickModel() {
-  const c = conn();
-  if (c.model) return c.model;
+// ---------- Start engine via OpenRouter (free models only) ----------
+// Only ids ending in ":free" (plus OpenRouter's own free router) are ever called, so a $0 key limit is never hit.
+// Free models are often busy, so each run tries several in turn and remembers the one that answered.
+const PREFERRED = ['z-ai/glm', 'nvidia/nemotron-3-ultra', 'google/gemma-4-31b', 'nvidia/nemotron-3.5-super', 'prime-intellect/', 'google/gemma', 'deepseek/', 'qwen/', 'meta-llama/', 'mistralai/', 'nvidia/'];
+const SKIP = /lyria|toolcall|lfm-|nano|1\.7b|3b-|vl-mini/i;
+const LS_MODEL = 'hq.model';
+async function freeModels() {
   const res = await fetch('https://openrouter.ai/api/v1/models');
   const all = (await res.json()).data || [];
-  const free = all.filter((m) => Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0 && (m.context_length || 0) >= 32000);
-  for (const p of PREFERRED) { const hit = free.find((m) => m.id.startsWith(p)); if (hit) return hit.id; }
-  return free[0]?.id || 'openrouter/auto';
+  const free = all.filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && !SKIP.test(m.id) && (m.context_length || 0) >= 32000 && Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0).map((m) => m.id);
+  const ordered = [...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p) || id.startsWith('~' + p))), ...free];
+  let last = null; try { const r = JSON.parse(localStorage.getItem(LS_MODEL) || 'null'); if (r && Date.now() - r.at < 3600000 && free.includes(r.id)) last = r.id; } catch { /* */ }
+  return [...new Set([last, ...ordered].filter(Boolean))].slice(0, 4).concat('openrouter/free');
 }
 const parseJSON = (t) => { const s = String(t || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}'); return JSON.parse(s.slice(a, b + 1)); };
 async function ask(prompt, opts = {}) {
   const c = conn();
   if (!c?.orKey) throw Object.assign(new Error('Add your OpenRouter key in Settings to use the engine.'), { code: 'not_granted' });
-  const model = await pickModel();
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST', signal: opts.signal,
-    headers: { Authorization: `Bearer ${c.orKey}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ' },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 6000 }),
-  });
-  if (res.status === 429) throw Object.assign(new Error('rate limited'), { code: 'rate_limited' });
-  if (!res.ok) throw new Error(`OpenRouter ${res.status}`);
-  const j = await res.json();
-  return { text: j.choices?.[0]?.message?.content || '', model };
+  let lastErr = null;
+  for (const model of await freeModels()) {
+    if (opts.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
+    let res;
+    try {
+      res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST', signal: opts.signal,
+        headers: { Authorization: `Bearer ${c.orKey}`, 'Content-Type': 'application/json', 'X-Title': 'Pipeline HQ' },
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], temperature: 0.4, max_tokens: 6000 }),
+      });
+    } catch (e) { if (e.name === 'AbortError') throw e; lastErr = e; continue; }
+    const j = await res.json().catch(() => ({}));
+    const msg = String(j?.error?.message || '');
+    if (res.status === 401) throw Object.assign(new Error('OpenRouter refused the key. Check it in Settings.'), { code: 'bad_key' });
+    if (/per-day|daily/i.test(msg)) throw Object.assign(new Error(msg), { code: 'daily_limit' });
+    const text = j?.choices?.[0]?.message?.content || '';
+    if (!res.ok || !text) { console.log('[HQ] model skipped', model, res.status, msg.slice(0, 120)); lastErr = Object.assign(new Error(msg || `OpenRouter ${res.status}`), { code: res.status === 429 ? 'rate_limited' : 'model_failed' }); continue; }
+    if (opts.json) { try { const out = parseJSON(text); remember(j.model || model); return { out, model }; } catch { console.log('[HQ] model gave no JSON', model); lastErr = Object.assign(new Error('bad JSON'), { code: 'model_failed' }); continue; } }
+    remember(j.model || model);
+    return { text, model };
+  }
+  throw lastErr || new Error('No free model answered');
 }
+function remember(id) { if (id && id !== 'openrouter/free') try { localStorage.setItem(LS_MODEL, JSON.stringify({ id, at: Date.now() })); } catch { /* */ } }
 const sample = Object.assign((p, o) => ask(p, o), {
-  json: async (p, o) => parseJSON((await ask(p, o)).text),
+  json: async (p, o) => (await ask(p, { ...o, json: true })).out,
   limits: async () => ({ webSearch: false }),
 });
 
