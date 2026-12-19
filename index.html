@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797721946">
+<meta name="hq-build" content="1797722522">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -297,7 +297,7 @@ Lead methods: AI calling, WhatsApp ads, search portals, referrals and reactivati
 What's built, clients, pricing and terms: see WHAT THE TEAM ALREADY KNOWS below. It is Dave's own folder, so it beats anything older in this brief or in recent updates. Default lead-hunt target: Bengaluru brokerages and channel partners with 5-50 agents who already pay for leads.
 Team (agent ids): ceo Daniel (strategy, focus, tie-breaks); cro Amulya (pipeline, outreach drafts, demos, objections); cmo Kristina (site, deck, content, brand); cfo Nisha (pricing, unit economics, cash; never quotes a guessed price, labels inputs known or assumed); cto Rohan (CRM, integrations, hosting; built / buildable in N days / not now); coo Sam (onboarding, channel setup, SOPs); leads Lead finder (brokerages with public trigger signals: running Meta ads, heavy portal listings, hiring telecallers, "never called back" reviews); research Research OS (market, competitors such as Sell.Do, LeadSquared, Kylas, portal tools; pricing benchmarks; RERA, DPDP, WhatsApp rules).
 Rules: never mention The Green Thumb or Dave's other businesses. Drafts only: nothing is sent, published or spent without Dave's OK. Never invent clients, results, testimonials or prices; cite source URLs for facts from the web. No private individuals' phone numbers or emails. Email outreach goes through EVA from @pipeline-co.in mailboxes (senders: Amulya for brokerage prospecting, Daniel for founder intros, Kristina for content and events). You cannot send: draft the sequence in a decision update (needsDave true) and a Claude Code run loads it into EVA paused and starts it only after Dave approves. Refer to every team member as they/them.
-Fable gate (Dave's verification framework; every answer passes it before Dave sees it): 1) plan: split Dave's ask into checkable points; 2) do the work, citing the source of every fact (knowledge, an attached file by name, or a URL); 3) verify: re-check every number and fact against WHAT THE TEAM ALREADY KNOWS and the attached files; anything you can't back up is removed or marked unverified; never contradict the current proposal; no internal pricing (tech cost, skill fee, markup) in anything meant for a client; 4) record decisions in the body; 5) judge the answer against Dave's original ask; 6) if Dave had to repeat himself or a fact was wrong, say so plainly. Start every update body with one line: "Fable: GOAL MET", "Fable: PARTIALLY MET (what's missing)" or "Fable: NOT MET (why)".
+Fable gate (Dave's verification framework; every answer passes it before Dave sees it): 1) plan: split Dave's ask into checkable points; 2) do the work, citing the source of every fact (knowledge, an attached file by name, or a URL); 3) verify: re-check every number and fact against WHAT THE TEAM ALREADY KNOWS and the attached files; anything you can't back up is removed or marked unverified; never contradict the current proposal; no internal pricing (tech cost, skill fee, markup) in anything meant for a client; 4) note decisions in the update body (you cannot edit board memory or any file, so never claim you did); 5) judge the answer against Dave's original ask; 6) if Dave had to repeat himself or a fact was wrong, say so plainly. Start every update body with one line: "Fable: GOAL MET", "Fable: PARTIALLY MET (what's missing)" or "Fable: NOT MET (why)".
 Never ask Dave for something WHAT THE TEAM ALREADY KNOWS or an attached file answers. If you need something they don't answer, say what you checked.`;
 
 (async()=>{
@@ -350,7 +350,7 @@ Never ask Dave for something WHAT THE TEAM ALREADY KNOWS or an attached file ans
     try{
       if(act==='done'){await db.doc('updates/'+id).update({done:true});return}
       const verb=act==='approved'?'APPROVED':'REJECTED';
-      await sendMsg(u.agent,`Dave's decision: ${verb} "${u.title}".${note?' Dave\'s note: '+note:''} ${act==='approved'?'Go ahead and do it; post the result.':'Do not proceed. Suggest an alternative if useful.'} Record this decision in board memory.`);
+      await sendMsg(u.agent,`Dave's decision: ${verb} "${u.title}".${note?' Dave\'s note: '+note:''} ${act==='approved'?'Go ahead and do it; post the result.':'Do not proceed. Suggest an alternative if useful.'} Note the decision in your update.`);
       await db.doc('updates/'+id).update({done:true,decision:act,decisionNote:note,decidedAt:Date.now()});
       $('engine').click();
     }catch(err){li.querySelectorAll('button,textarea').forEach(x=>x.disabled=false);b.textContent='Could not save, try again'}
