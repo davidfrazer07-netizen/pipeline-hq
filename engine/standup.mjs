@@ -48,7 +48,7 @@ DAVE'S UNREAD MESSAGES (answer every one): ${JSON.stringify(unread.map((m) => ({
 TASK: First answer each of Dave's messages as the right agent, doing the work in the body. Then each agent with a genuinely new, useful next step posts one update. Always include one CEO update titled "9am standup" summarising in 3 to 5 lines what each agent is doing today and what is waiting on Dave. You have no web access: do not state current facts, prices or company details you cannot verify; say what should be checked instead. Never invent clients, results or prices.
 
 Reply with JSON only:
-{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research","kind":"update|decision|lead|research|meeting","title":"max 90 chars","body":"plain text, max 250 words","needsDave":false}],
+{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research","kind":"update|decision|lead|research|meeting","title":"max 90 chars","body":"Fable verdict line, then 3-5 short bullet points starting with - , about 60 words total; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids"],"resolved":["waiting item ids now settled"]}
 At most 8 updates.`;

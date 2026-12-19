@@ -401,7 +401,7 @@ TASK: ${unread.length?'Answer each of Dave\'s messages as the right agent(s), do
 Numbers must show their inputs, each marked known (with source) or assumed. Never invent clients, results or prices. Drafts are for Dave to send.
 
 Reply with JSON only, no prose, in exactly this shape:
-{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research","kind":"update|decision|lead|research|meeting","title":"max 90 chars; a question if needsDave","body":"plain text, max 250 words","needsDave":false}],
+{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research","kind":"update|decision|lead|research|meeting","title":"max 90 chars; a question if needsDave","body":"Fable verdict line, then 3-5 short bullet points starting with - , about 60 words total; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids you answered"],"resolved":["ids of waiting items now settled"]}
 At most 6 updates.`;
