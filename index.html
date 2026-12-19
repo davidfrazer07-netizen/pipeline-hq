@@ -101,6 +101,25 @@ select{font:16px Archivo,sans-serif;min-height:44px;padding:0 10px;border:2px so
 .tag.decision{color:var(--red)}
 #feed h3{font-size:18px;margin:3px 0 4px;font-stretch:105%}
 #feed p{margin:0;white-space:pre-wrap}
+#feed li.item{cursor:pointer}
+#feed .body{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+#feed li.open .body{display:block;-webkit-line-clamp:unset;overflow:visible}
+#feed .more{font:600 13px Archivo,sans-serif;color:var(--mute);margin-top:4px;display:inline-block}
+@media(max-width:600px){#feed li{grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px 0}#feed .mono{width:34px;height:34px;font-size:15px}#feed h3{font-size:16px;margin:2px 0 3px}#feed .body{-webkit-line-clamp:2;font-size:15px}#feed .meta{font-size:12px}}
+#fab{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:30;min-height:56px;padding:0 22px;background:var(--red);border:0;color:#fff;font:700 16px Archivo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45);cursor:pointer}
+#fab[hidden]{display:none}
+#sheet{position:fixed;z-index:40;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));width:min(420px,calc(100vw - 40px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--bg);border:4px solid var(--line);padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#sheet[hidden]{display:none}
+#sheet h2{margin-top:0}
+#sheet .x{background:none;border:0;color:var(--ink);font:700 26px/1 Archivo,sans-serif;min-width:44px;min-height:44px;cursor:pointer}
+@media(max-width:600px){#sheet{right:0;left:0;bottom:0;width:100%;max-height:88dvh;border-width:4px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}}
+#prev{margin-top:16px;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+#prev summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+#prev summary::-webkit-details-marker{display:none}
+#prev summary::after{content:'▾';color:var(--mute)}#prev[open] summary::after{content:'▴'}
+#msgs li .txt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;cursor:pointer}
+#msgs li.open .txt{display:block;overflow:visible}
+main .wrap{padding-bottom:110px}
 #feed a{color:var(--red)}
 textarea{width:100%;font:16px/1.5 Archivo,sans-serif;padding:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);min-height:110px;resize:vertical}
 #msgs{list-style:none;padding:0;margin:14px 0 0;font-size:14px}
@@ -181,7 +200,14 @@ footer{border-top:4px solid var(--line);padding:16px 0 28px;font-size:13px;color
     <h2>Needs you <small id="needct"></small></h2>
     <ul id="needs"><li class="empty" style="border:0;padding:0">Nothing waiting.</li></ul>
 
-    <h2>Message the team</h2>
+
+    <h2>Files <small id="filect"></small></h2>
+    <ul id="files"><li class="empty" style="border:0;padding:0">No files yet. Attach one with a message.</li></ul>
+  </aside>
+</div></main>
+<button id="fab" type="button" aria-haspopup="dialog">Message</button>
+<div id="sheet" role="dialog" aria-label="Message the team" hidden>
+    <h2>Message the team <button type="button" class="x" id="sheetx" aria-label="Close">×</button></h2>
     <form id="send">
       <label for="to" class="role">To</label>
       <select id="to" style="width:100%;margin:4px 0 8px"><option value="all">Whole team</option></select>
@@ -192,12 +218,8 @@ footer{border-top:4px solid var(--line);padding:16px 0 28px;font-size:13px;color
       <div class="bar" style="margin-top:8px"><button id="sendbtn" class="btn pri" type="submit">Send to team</button></div>
       <p id="note">Press Start engine for answers now, or the team picks it up at the 9am standup.</p>
     </form>
-    <ul id="msgs"></ul>
-
-    <h2>Files <small id="filect"></small></h2>
-    <ul id="files"><li class="empty" style="border:0;padding:0">No files yet. Attach one with a message.</li></ul>
-  </aside>
-</div></main>
+    <details id="prev"><summary>Previous messages <small id="prevct" style="font-weight:500;color:var(--mute)"></small></summary><ul id="msgs"></ul></details>
+</div>
 
 <footer><div class="wrap">Pipeline &amp; Co. HQ on GitHub Pages · The team runs a standup at 9am IST every day and whenever you press Start engine. Nothing here is sent to brokerages.</div></footer>
 
@@ -227,14 +249,15 @@ function renderTeam(){
   sendLabel();
 }
 function agent(id){return team.find(a=>a.id===id)||{name:id||'?',title:''}}
+const openU=new Set();
 function renderFeed(){
   window.hqState={team,updates};window.hqHook?.();
   const k=$('kind').value;
   const list=updates.filter(u=>(!sel||u.agent===sel)&&(!k||u.kind===k));
   $('feedct').textContent=list.length?list.length+' shown':'';
-  $('feed').innerHTML=list.length?list.map(u=>{const a=agent(u.agent);return `<li><div class="mono">${esc((a.name||'?')[0])}</div><div>
-    <div class="meta"><span class="tag ${esc(u.kind)}">${esc(kinds[u.kind]||'Update')}</span><span>${esc(a.name)}${a.title?', '+esc(a.title):''}</span><span>${esc(when(u.ts))}</span>${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>
-    <h3>${esc(u.title)}</h3><p>${linkify(u.body)}</p>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`}).join(''):'<li class="empty" style="display:block">No updates here yet.</li>';
+  $('feed').innerHTML=list.length?list.map(u=>{const a=agent(u.agent);const long=(u.body||'').length>110||(u.body||'').split('\n').length>3;return `<li class="item${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><div class="mono">${esc((a.name||'?')[0])}</div><div>
+    <div class="meta"><span class="tag ${esc(u.needsDave&&u.done?'':u.kind)}">${esc(u.needsDave&&u.done?'Decided':kinds[u.kind]||'Update')}</span><span>${esc(a.name)}${a.title?', '+esc(a.title):''}</span><span>${esc(when(u.ts))}</span>${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>
+    <h3>${esc(u.title)}</h3><p class="body">${linkify(u.body)}</p>${long?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`}).join(''):'<li class="empty" style="display:block">No updates here yet.</li>';
   const need=updates.filter(u=>u.needsDave&&!u.done);
   $('needct').textContent=need.length?need.length+' open':'';
   const kept={},foc=document.activeElement?.id;document.querySelectorAll('#needs textarea').forEach(t=>kept[t.id]=t.value);
@@ -248,6 +271,13 @@ $('to').addEventListener('change',sendLabel);
 $('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=sel===c.dataset.id?'':c.dataset.id;$('who').value=sel;renderTeam();renderFeed()});
 $('who').addEventListener('change',e=>{sel=e.target.value;renderTeam();renderFeed()});
 $('kind').addEventListener('change',renderFeed);
+$('feed').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li.item');if(!li||getSelection().toString())return;const id=li.dataset.u;openU.has(id)?openU.delete(id):openU.add(id);li.classList.toggle('open');const m=li.querySelector('.more');if(m)m.textContent=li.classList.contains('open')?'Show less':'Read more'});
+// Floating Message button and panel
+const openSheet=()=>{$('sheet').hidden=false;$('fab').hidden=true;setTimeout(()=>$('body').focus(),50)};
+const closeSheet=()=>{$('sheet').hidden=true;$('fab').hidden=false;$('fab').focus()};
+$('fab').addEventListener('click',openSheet);$('sheetx').addEventListener('click',closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
+$('msgs').addEventListener('click',e=>{const t=e.target.closest('.txt');if(t)t.parentElement.classList.toggle('open')});
 setInterval(()=>{renderTeam();renderFeed()},60000);
 
 const live=(ok,txt)=>{$('live').className=ok?'':'off';$('live').querySelector('span').textContent=txt};
@@ -273,7 +303,8 @@ Never ask Dave for something WHAT THE TEAM ALREADY KNOWS or an attached file ans
   db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
   db.collection('inbox').orderBy('ts','desc').limit(30).onSnapshot(s=>{
     inbox=s.docs.map(d=>({id:d.id,...d.data()}));
-    $('msgs').innerHTML=inbox.slice(0,10).map(m=>{const to=m.to==='all'?'Whole team':agent(m.to).name;return `<li><span class="meta">To ${esc(to)} · ${esc(when(m.ts))} · ${m.read?'answered':'waiting for the team'}</span>${esc(m.body)}</li>`}).join('')},()=>{});
+    $('prevct').textContent=inbox.length?'· '+inbox.length:'';
+    $('msgs').innerHTML=inbox.length?inbox.map(m=>{const to=m.to==='all'?'Whole team':agent(m.to).name;return `<li><span class="meta">To ${esc(to)} · ${esc(when(m.ts))} · ${m.read?'answered':'waiting for the team'}</span><span class="txt">${esc(m.body)}</span></li>`}).join(''):'<li class="empty">No messages yet.</li>'},()=>{});
 
   // Notion bridge: the 9am cloud standup writes to HQ Feed; Dave's messages are copied to HQ Inbox.
   const mcp=await window.claude?.use?.('mcp');
@@ -459,6 +490,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797721097"></script>
+<script type="module" src="assets/hq.js?v=1797721325"></script>
 </body>
 </html>
