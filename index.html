@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797803889">
+<meta name="hq-build" content="1797804211">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -132,6 +132,9 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 #csend .sendb:disabled{opacity:.5}
 #csend .copts{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .onmac.sm{margin:0;font-size:13px}
+#team .card{position:relative}
+.udot{position:absolute;top:8px;right:8px;width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px var(--bg)}
+@media(max-width:600px){.udot{top:6px;right:6px;width:10px;height:10px}}
 #teamhint[hidden],#csend[hidden]{display:none}
 #fab.away{transform:scale(0)!important;opacity:0!important;pointer-events:none}
 @media(prefers-reduced-motion:no-preference){#fab.away{transition:transform .25s cubic-bezier(.3,1.4,.6,1),opacity .2s}}
@@ -297,13 +300,15 @@ const kinds={update:'Update',decision:'Needs your decision',lead:'Leads',researc
 const linkify=s=>esc(s).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>');
 let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];
 
+// Unread: an agent posted since you last had their chat open. First visit counts everything as read.
+function isUnread(id){let seen;try{seen=localStorage.getItem('hq.seen.'+id)}catch{}if(seen==null){try{localStorage.setItem('hq.seen.'+id,String(Date.now()))}catch{}return false}return updates.some(u=>u.agent===id&&u.ts>+seen)}
 function renderTeam(){
   window.hqState={team,updates};window.hqHook?.();
   const t=[...team].sort((a,b)=>(a.order??99)-(b.order??99));
   $('teamct').textContent=t.length?t.length+' agents':'';
   if(!t.length){$('team').innerHTML='<p class="empty">No agents yet.</p>';return}
   $('team').innerHTML=t.map(a=>`<button class="card${a.kind==='specialist'?' spec':''}" data-id="${esc(a.id)}" aria-pressed="${sel===a.id}">
-    <div class="top"><div class="mono">${esc((a.name||'?')[0])}</div><div><h3>${esc(a.name)}</h3><div class="role">${esc(a.title)}</div></div></div>
+    ${sel!==a.id&&isUnread(a.id)?'<span class="udot" role="img" aria-label="New messages"></span>':''}<div class="top"><div class="mono">${esc((a.name||'?')[0])}</div><div><h3>${esc(a.name)}</h3><div class="role">${esc(a.title)}</div></div></div>
     <div class="st ${esc(a.status||'idle')}"><i></i><span>${esc(a.statusText||a.status||'Idle')}</span></div>
     <p class="focus">${esc(a.focus||'')}</p>
     <div class="ago">${esc(ago(a.lastUpdate))}</div></button>`).join('');
@@ -444,7 +449,7 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
   const fail=()=>{clearTimeout(timer);live(false,'Connection lost. Updates will resume when it reconnects.')};
   let busy=false,synced=false;
   db.collection('team').onSnapshot(s=>{ok();team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();renderFeed()},fail);
-  db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
+  db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();renderTeam();if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
   db.collection('inbox').orderBy('ts','desc').limit(200).onSnapshot(s=>{
     inbox=s.docs.map(d=>({id:d.id,...d.data()}));renderFeed()},()=>{});
 
@@ -667,6 +672,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797803889"></script>
+<script type="module" src="assets/hq.js?v=1797804211"></script>
 </body>
 </html>
