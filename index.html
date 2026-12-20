@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797803335">
+<meta name="hq-build" content="1797803889">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -103,12 +103,6 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13px}
 .empty{color:var(--mute);font-size:15px;margin:0}
 #feedsec{margin-top:36px}
-#threads{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:thin}
-#threads button{flex:none;display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border:2px solid var(--line);background:none;color:var(--ink);font:600 14px Archivo,sans-serif;cursor:pointer;position:relative}
-#threads button .mono{width:30px;height:30px;font-size:14px}
-#threads button[aria-selected=true]{background:var(--ink);color:var(--bg)}
-#threads button[aria-selected=true] .mono{background:var(--bg);color:var(--ink)}
-#threads button .dot{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
 #chat{border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);display:flex;flex-direction:column}
 #thread{list-style:none;margin:0;padding:14px;max-height:min(68vh,720px);min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
 #thread .empty{color:var(--mute);margin:auto;text-align:center}
@@ -252,11 +246,9 @@ html{scrollbar-color:var(--red) transparent}
     <div id="team"><p class="empty">Loading the team…</p></div>
 
     <section id="feedsec">
-      <h2>Chats <small id="feedct"></small></h2>
-      <div id="threads" role="tablist" aria-label="Chats"></div>
+      <h2 id="chathead">Chat <small id="feedct"></small></h2>
       <div id="chat">
         <ol id="thread" aria-live="polite"><li class="empty">Loading…</li></ol>
-        <p id="teamhint" class="meta" hidden>This is everything from the team. To message the whole team, use the red button. To message one person, pick their chat above.</p>
         <form id="csend" hidden>
           <label class="clip" title="Attach files" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5 8.4 14.6a2 2 0 0 0 2.8 2.8l8-8a4 4 0 0 0-5.6-5.6l-8.1 8.1a6 6 0 0 0 8.5 8.5l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="cfile" type="file" multiple hidden></label>
           <textarea id="cbody" rows="1" placeholder="Message"></textarea>
@@ -303,7 +295,7 @@ const ago=ts=>{if(!ts)return 'no updates yet';const m=Math.round((Date.now()-ts)
 const when=ts=>new Date(ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const kinds={update:'Update',decision:'Needs your decision',lead:'Leads',research:'Research',meeting:'Board meeting'};
 const linkify=s=>esc(s).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>');
-let team=[],updates=[],sel='',inbox=[];
+let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];
 
 function renderTeam(){
   window.hqState={team,updates};window.hqHook?.();
@@ -321,33 +313,25 @@ function renderTeam(){
 }
 function agent(id){return team.find(a=>a.id===id)||{name:id||'?',title:''}}
 const openU=new Set();
-const isUnread=id=>{const seen=+(localStorage.getItem('hq.seen.'+(id||'team'))||0);return updates.some(u=>(!id||u.agent===id)&&u.ts>seen)};
-function renderThreads(){
-  const t=[...team].sort((a,b)=>(a.order??99)-(b.order??99));
-  const btn=(id,name,letter)=>`<button role="tab" data-t="${esc(id)}" aria-selected="${sel===id}"><span class="mono">${esc(letter)}</span>${esc(name)}${sel!==id&&isUnread(id)?'<span class="dot" aria-label="new"></span>':''}</button>`;
-  $('threads').innerHTML=btn('','Team','T')+t.map(a=>btn(a.id,a.name,(a.name||'?')[0])).join('');
-}
 let lastThread=null;
 function renderFeed(){
   window.hqState={team,updates};window.hqHook?.();
-  renderThreads();
   const ib=inbox;
-  const items=[...updates.filter(u=>!sel||u.agent===sel).map(u=>({t:u.ts,u})),...ib.filter(m=>sel?m.to===sel:m.to==='all').map(m=>({t:m.ts,m}))].sort((a,b)=>a.t-b.t).slice(-80);
+  const items=[...updates.filter(u=>!sel||u.agent===sel).map(u=>({t:u.ts,u})),...ib.filter(m=>m.to===sel||m.to==='all').map(m=>({t:m.ts,m}))].sort((a,b)=>a.t-b.t).slice(-80);
   const box=$('thread'),stick=lastThread!==sel||box.scrollHeight-box.scrollTop-box.clientHeight<80;
   let day='';
   box.innerHTML=items.length?items.map(({t,u,m})=>{
     const d=new Date(t).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});const sep=d!==day?`<li class="day">${esc(d)}</li>`:'';day=d;
     const time=new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
-    if(m)return sep+`<li class="msg me"><p class="body">${linkify(m.body)}</p><div class="meta">${time}${m.mac?' · Mac mini':''} · ${m.read?'Answered':'Waiting'}</div></li>`;
+    if(m)return sep+`<li class="msg me"><p class="body">${linkify(m.body)}</p><div class="meta">${m.to==='all'?'To the whole team · ':''}${time}${m.mac?' · Mac mini':''} · ${m.read?'Answered':'Waiting'}</div></li>`;
     const a=agent(u.agent),tag=u.needsDave&&u.done?'Decided':u.kind!=='update'?kinds[u.kind]:'';
-    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub">${!sel?`<div class="who">${esc(a.name)}</div>`:''}<h4>${esc(u.title)}</h4><p class="body">${linkify(u.body)}</p>${(u.body||'').length>260||(u.body||'').split('\n').length>6?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
+    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub"><h4>${esc(u.title)}</h4><p class="body">${linkify(u.body)}</p>${(u.body||'').length>260||(u.body||'').split('\n').length>6?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
   }).join(''):`<li class="empty">${sel?'No messages with '+esc(agent(sel).name)+' yet. Say hello below.':'No updates yet.'}</li>`;
   if(stick)box.scrollTop=box.scrollHeight;
   requestAnimationFrame(()=>typeof fabCheck==='function'&&fabCheck());
-  const cur=$('threads').querySelector('[aria-selected=true]');if(cur){const tb=$('threads');const l=cur.offsetLeft-tb.offsetLeft;if(l<tb.scrollLeft||l+cur.offsetWidth>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=l-12}
   if(lastThread!==sel){lastThread=sel;$('cbody').placeholder=sel?'Message '+agent(sel).name:'Message';}
-  $('csend').hidden=!sel;$('teamhint').hidden=!!sel;
-  $('feedct').textContent=sel?agent(sel).title||'':'whole team';
+  $('csend').hidden=!sel;
+  $('chathead').firstChild.textContent='Chat with '+(agent(sel).name||'')+' ';$('feedct').textContent=agent(sel).title||'';
   try{localStorage.setItem('hq.seen.'+(sel||'team'),String(Date.now()))}catch{}
   const need=updates.filter(u=>u.needsDave&&!u.done);
   $('needct').textContent=need.length?need.length+' open':'';
@@ -359,8 +343,7 @@ function renderFeed(){
 }
 function sendLabel(){$('sendbtn').textContent='Send to team'}
 $('to').addEventListener('change',sendLabel);
-$('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=sel===c.dataset.id?'':c.dataset.id;renderTeam();renderFeed();if(sel)$('feedsec').scrollIntoView({behavior:'smooth',block:'start'})});
-$('threads').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;sel=b.dataset.t;renderTeam();renderFeed();if(sel)setTimeout(()=>$('cbody').focus({preventScroll:true}),50)});
+$('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=c.dataset.id;try{localStorage.setItem('hq.chat',sel)}catch{}renderTeam();renderFeed();$('feedsec').scrollIntoView({behavior:'smooth',block:'start'})});
 $('thread').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li.them');if(!li||getSelection().toString())return;const id=li.dataset.u;openU.has(id)?openU.delete(id):openU.add(id);li.classList.toggle('open');const m=li.querySelector('.more');if(m)m.textContent=li.classList.contains('open')?'Show less':'Read more'});
 // Hide the team button while a person's chat box is on screen, so it never covers Send.
 const fabCheck=()=>{const c=$('csend');let on=false;if(!c.hidden){const r=c.getBoundingClientRect();on=r.bottom>0&&r.top<innerHeight}$('fab').classList.toggle('away',on)};
@@ -530,7 +513,7 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
     const btn=$('sendbtn');btn.disabled=true;const mac=$('onmac').checked;
     try{await sendWithFiles('all',body,fl,mac,$('note'));$('body').value='';$('filein').value='';$('onmac').checked=false;showPicked();
       $('note').textContent=($('note').textContent+' Sent. '+(mac?'Your Mac mini picks it up within 2 minutes.':'The team is on it.')).trim();
-      sel='';renderTeam();renderFeed();if(!mac)$('engine').click();setTimeout(()=>closeSheet(),900)}
+      renderFeed();if(!mac)$('engine').click();setTimeout(()=>closeSheet(),900)}
     catch(err){$('note').textContent=sendErr(err)}
     btn.disabled=false});
   // Chat box: message the person whose chat is open.
@@ -684,6 +667,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797803335"></script>
+<script type="module" src="assets/hq.js?v=1797803889"></script>
 </body>
 </html>
