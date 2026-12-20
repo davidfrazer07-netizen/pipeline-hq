@@ -74,6 +74,12 @@ else if (cmd === 'attach') {
   git('add', `data/files/${id}.enc.json`);
   out(await change('HQ: attach file', (d) => { d.files ||= {}; d.files[id] = { name, type: '', size: buf.length, ts: Date.now(), to, note: args.slice(2).join(' '), text }; return { id }; }));
 }
+else if (cmd === 'ask') {
+  // Put a message in the team inbox, as if sent from the dashboard. Usage: ask <agent|all> "<text>"
+  const to = AGENTS.includes(args[0]) ? args[0] : 'all', body = String(args[1] || '').trim();
+  if (!body) throw new Error('usage: ask <agent|all> "text"');
+  out(await change('HQ: message to the team', (d) => { const id = 'm' + Date.now(); d.inbox[id] = { to, body, ts: Date.now(), read: false }; return { id }; }));
+}
 else if (cmd === 'post') {
   const list = [].concat(JSON.parse(args[0] || '[]'));
   out(await change(`HQ: ${list.length} update(s)`, (d) => {
