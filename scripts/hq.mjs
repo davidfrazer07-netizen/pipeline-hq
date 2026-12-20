@@ -100,7 +100,12 @@ else if (cmd === 'forwards') {
   // Sync what Dave forwarded on WhatsApp (from the Mac mini reader) so every engine can read it.
   const src = args[0] || `${process.env.HOME}/Projects/pipeline-cxo/wa/forwards.jsonl`;
   const all = (await readFile(src, 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
-  const last = all.slice(-40).map((m) => ({ id: m.id, from: m.from, time: m.time, text: String(m.text || m.caption || '').slice(0, 3000), file: m.file && m.file.startsWith('/') ? m.file.split('/').pop() : (m.file || '') }));
+  const { execFileSync } = await import('node:child_process');
+  const doctext = `${process.env.HOME}/Projects/pipeline-cxo/bin/doctext`;
+  const readDoc = (f) => { try { return execFileSync(doctext, [f], { encoding: 'utf8', timeout: 120000, maxBuffer: 8e6 }).trim().slice(0, 6000); } catch { return ''; } };
+  const last = all.filter((m) => m.type !== 10 && m.type !== 6).slice(-40).map((m) => ({ id: m.id, from: m.from, time: m.time, kind: m.kind || 'text', text: String(m.text || m.caption || '').slice(0, 3000),
+    file: m.file && m.file.startsWith('/') ? m.file.split('/').pop() : (m.file || ''),
+    fileText: m.file && /\.(pdf|jpe?g|png|heic)$/i.test(m.file) && m.file.startsWith('/') ? readDoc(m.file) : '' }));
   out(await change('HQ: WhatsApp forwards', (d) => { d.forwards = last; d.forwardsAt = Date.now(); return { forwards: last.length }; }));
 }
 else if (cmd === 'post') {
