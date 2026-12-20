@@ -45,7 +45,7 @@ const prompt = `You are Sherlock, the market intelligence agent for Pipeline & C
 TODAY'S NEW STORIES (numbered; only these exist):
 ${list.map((it, i) => `${i + 1}. [${it.type}] ${it.title} (${it.source}, ${new Date(it.date).toISOString().slice(0, 10)})`).join('\n')}
 
-Pick only stories that matter to a Bengaluru real estate business. Bengaluru and Karnataka first; other cities only for big national RERA rules or market data. Skip ads, listicles, opinion fluff, duplicates and anything not about real estate.
+Pick only stories that matter to a Bengaluru real estate business. Careful: "Bengal" (West Bengal, Kolkata) is NOT Bengaluru. Only call something a Bengaluru story if the headline says Bengaluru, Bangalore or Karnataka. An investment plan is not a project launch. Bengaluru and Karnataka first; other cities only for big national RERA rules or market data. Skip ads, listicles, opinion fluff, duplicates and anything not about real estate.
 For each pick write one short line (max 18 words) from the headline only: what happened (developer, project, area, size if in the headline). Do not add facts that are not in the headline. Then for at most 2 picks, one line "for Pipeline": who to call or why it matters (for example, a developer launching in North Bengaluru needs channel-partner brokerages to sell it).
 
 Reply with JSON only:
@@ -82,6 +82,9 @@ if (!out) {
   out = { launches: top('launch', 4), rera: top('rera', 3), market: top('market', 3), pipeline: [] }; used = 'feeds only (free models busy)';
 }
 // Verifier: keep only picks that point at a real story; links come from the feed.
+// Launches and 'for Pipeline' notes must be about Bengaluru/Karnataka by the headline itself (Bengal is not Bengaluru).
+const LOCAL = /bengaluru|bangalore|karnataka|k-rera/i;
+for (const k of ['launches', 'pipeline']) out[k] = (Array.isArray(out[k]) ? out[k] : []).filter((p) => LOCAL.test(list[p?.n - 1]?.title || ''));
 const pick = (arr, max) => (Array.isArray(arr) ? arr : []).filter((p) => Number.isInteger(p?.n) && list[p.n - 1] && p.line).slice(0, max);
 const sec = { launches: pick(out.launches, 4), rera: pick(out.rera, 3), market: pick(out.market, 3), pipeline: pick(out.pipeline, 2) };
 const total = sec.launches.length + sec.rera.length + sec.market.length;
