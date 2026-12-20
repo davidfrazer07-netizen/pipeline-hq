@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797750078">
+<meta name="hq-build" content="1797750276">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -307,7 +307,10 @@ let sp={x:0,v:0,to:0,raf:0,done:null},drag=null;
 function paint(x){
   const c=Math.max(0,Math.min(1,x));
   SC.style.opacity=(c*.55).toFixed(3);
-  FAB.style.transform=`scale(${Math.max(0,1-c*1.4).toFixed(3)}) rotate(${(c*90).toFixed(1)}deg)`;
+  // below 0 the spring overshoots: the button pops past full size and wobbles back
+  const fs=x<0?1-x*.75:Math.max(0,1-c*1.4);
+  FAB.style.transform=`scale(${fs.toFixed(3)}) rotate(${(x*90).toFixed(1)}deg)`;
+  SH.style.visibility=x<=0.01?'hidden':'';
   FAB.style.opacity=Math.max(0,1-c*2).toFixed(3);
   if(phone.matches){
     const h=SH.offsetHeight||600;
@@ -342,7 +345,7 @@ const openSheet=()=>{
 };
 const closeSheet=(v)=>{
   FAB.setAttribute('aria-expanded','false');
-  spring(0,{k:500,c:44,v:typeof v==='number'?v:undefined},()=>{SH.hidden=true;SC.hidden=true;FAB.style.transform='';FAB.style.opacity='';SH.style.transform='';SH.style.clipPath='';FAB.focus({preventScroll:true})});
+  spring(0,{k:420,c:18,v:typeof v==='number'?v:undefined},()=>{SH.hidden=true;SC.hidden=true;FAB.style.transform='';FAB.style.opacity='';SH.style.transform='';SH.style.clipPath='';SH.style.visibility='';FAB.focus({preventScroll:true})});
 };
 FAB.addEventListener('click',openSheet);$('sheetx').addEventListener('click',()=>closeSheet());SC.addEventListener('click',()=>closeSheet());
 // Drag the sheet down on phone; it follows the finger and is flicked shut by its own momentum.
@@ -581,6 +584,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797750078"></script>
+<script type="module" src="assets/hq.js?v=1797750276"></script>
 </body>
 </html>
