@@ -67,6 +67,8 @@ ${d.knowledge || '(not synced yet)'}
 
 FILES DAVE ATTACHED (newest first): ${files.length ? files.slice(0, 6).map((f) => `\n--- ${f.name}${f.note ? ' (note: ' + f.note + ')' : ''}\n${f.text ? f.text.slice(0, 8000) : '(no readable text)'}`).join('') : 'none'}
 
+WHATSAPP FORWARDS FROM DAVE (his number +91 96114 42107 to the Pipeline number, oldest first; when he says 'read what I forwarded' it means these): ${(d.forwards || []).length ? d.forwards.slice(-15).map((f) => `\n[${f.time} ${f.from}] ${f.text}${f.file ? ' (file: ' + f.file + ')' : ''}`).join('') : 'none'}
+
 AGENT CARDS NOW: ${JSON.stringify(team)}
 ITEMS WAITING ON DAVE: ${JSON.stringify(open.map((u) => ({ id: u.id, agent: u.agent, title: u.title })))}
 RECENT UPDATES (newest first, do not repeat these): ${JSON.stringify(ups.slice(0, 20).map((u) => ({ agent: u.agent, kind: u.kind, title: u.title, body: String(u.body || '').slice(0, 300) })))}

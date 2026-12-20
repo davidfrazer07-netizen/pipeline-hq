@@ -1,4 +1,4 @@
-import { research } from './web.js?v=1797792203';
+import { research } from './web.js?v=1797799564';
 // Pipeline HQ data layer for GitHub Pages.
 // The team's data lives encrypted in data/hq.enc.json in this repo (AES-256-GCM, same format as EVA).
 // This module gives the dashboard the same small API it had on claude.ai:
@@ -163,7 +163,7 @@ const files = {
   remove: (id) => queue((d) => { if (d.files?.[id]) d.files[id].removed = true; }),
 };
 // What the team already knows (synced from Dave's Pipeline & Co. folder by Claude Code) and attached files' text.
-const kb = () => ({ knowledge: data.knowledge || '', files: Object.entries(data.files || {}).filter(([, f]) => !f.removed).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.ts - a.ts) });
+const kb = () => ({ knowledge: data.knowledge || '', forwards: data.forwards || [], files: Object.entries(data.files || {}).filter(([, f]) => !f.removed).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.ts - a.ts) });
 
 // ---------- Start engine via OpenRouter (free models only) ----------
 // Only ids ending in ":free" (plus OpenRouter's own free router) are ever called, so a $0 key limit is never hit.

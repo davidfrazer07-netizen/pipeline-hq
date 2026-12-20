@@ -96,6 +96,13 @@ else if (cmd === 'outbox-retry') {
   const [id] = args;
   out(await change('HQ: retry send', (d) => { const u = d.updates[id]; if (!u?.outbox || u.decision !== 'approved') die('not an approved send'); delete u.outboxDone; delete u.outboxResult; return { id }; }));
 }
+else if (cmd === 'forwards') {
+  // Sync what Dave forwarded on WhatsApp (from the Mac mini reader) so every engine can read it.
+  const src = args[0] || `${process.env.HOME}/Projects/pipeline-cxo/wa/forwards.jsonl`;
+  const all = (await readFile(src, 'utf8')).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const last = all.slice(-40).map((m) => ({ id: m.id, from: m.from, time: m.time, text: String(m.text || m.caption || '').slice(0, 3000), file: m.file && m.file.startsWith('/') ? m.file.split('/').pop() : (m.file || '') }));
+  out(await change('HQ: WhatsApp forwards', (d) => { d.forwards = last; d.forwardsAt = Date.now(); return { forwards: last.length }; }));
+}
 else if (cmd === 'post') {
   const list = [].concat(JSON.parse(args[0] || '[]'));
   out(await change(`HQ: ${list.length} update(s)`, (d) => {
