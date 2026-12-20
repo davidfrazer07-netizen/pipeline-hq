@@ -91,6 +91,11 @@ else if (cmd === 'outbox-done') {
   const [id, result] = args;
   out(await change('HQ: send result', (d) => { if (!d.updates[id]) die('no such update'); d.updates[id].outboxDone = Date.now(); d.updates[id].outboxResult = String(result || '').slice(0, 300); return { id }; }));
 }
+else if (cmd === 'outbox-retry') {
+  // Retry a send Dave already approved that failed for a technical reason (same message, same recipient).
+  const [id] = args;
+  out(await change('HQ: retry send', (d) => { const u = d.updates[id]; if (!u?.outbox || u.decision !== 'approved') die('not an approved send'); delete u.outboxDone; delete u.outboxResult; return { id }; }));
+}
 else if (cmd === 'post') {
   const list = [].concat(JSON.parse(args[0] || '[]'));
   out(await change(`HQ: ${list.length} update(s)`, (d) => {
