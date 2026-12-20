@@ -56,7 +56,7 @@ const SKIP = /lyria|toolcall|lfm-|nano|1\.7b|3b-|vl-mini/i;
 const PREFERRED = ['z-ai/glm', 'nvidia/nemotron-3-ultra', 'google/gemma-4-31b', 'nvidia/nemotron-3.5-super', 'prime-intellect/', 'google/gemma', 'deepseek/', 'qwen/', 'meta-llama/', 'mistralai/', 'nvidia/'];
 const free = ((await (await fetch('https://openrouter.ai/api/v1/models')).json()).data || [])
   .filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && !SKIP.test(m.id) && (m.context_length || 0) >= 32000 && Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0).map((m) => m.id);
-const models = [...new Set([...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p))), ...free])].slice(0, 5).concat('openrouter/free');
+const models = [...new Set([...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p))), ...free])].slice(0, 6);
 let out = null, used = '';
 for (let pass = 0; pass < 2 && !out; pass++) {
   if (pass) { console.log('All models busy; waiting 25s and trying again'); await new Promise((r) => setTimeout(r, 25000)); }

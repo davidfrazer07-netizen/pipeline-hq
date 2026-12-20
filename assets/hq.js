@@ -176,7 +176,7 @@ async function freeModels() {
   const free = all.filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && !SKIP.test(m.id) && (m.context_length || 0) >= 32000 && Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0).map((m) => m.id);
   const ordered = [...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p) || id.startsWith('~' + p))), ...free];
   let last = null; try { const r = JSON.parse(localStorage.getItem(LS_MODEL) || 'null'); if (r && Date.now() - r.at < 3600000 && free.includes(r.id)) last = r.id; } catch { /* */ }
-  return [...new Set([last, ...ordered].filter(Boolean))].slice(0, 4).concat('openrouter/free');
+  return [...new Set([last, ...ordered].filter(Boolean))].slice(0, 5);
 }
 const parseJSON = (t) => { const s = String(t || ''); const a = s.indexOf('{'), b = s.lastIndexOf('}'); return JSON.parse(s.slice(a, b + 1)); };
 async function ask(prompt, opts = {}) {

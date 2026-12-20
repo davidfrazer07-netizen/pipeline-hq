@@ -57,7 +57,7 @@ const PREFERRED = ['z-ai/glm', 'nvidia/nemotron-3-ultra', 'google/gemma-4-31b', 
 const SKIP = /lyria|toolcall|lfm-|nano|1\.7b|3b-|vl-mini/i;
 const free = ((await (await fetch('https://openrouter.ai/api/v1/models')).json()).data || [])
   .filter((m) => m.id.endsWith(':free') && !m.id.startsWith('~') && !SKIP.test(m.id) && (m.context_length || 0) >= 32000 && Number(m.pricing?.prompt) === 0 && Number(m.pricing?.completion) === 0).map((m) => m.id);
-const ordered = [...new Set([...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p) || id.startsWith('~' + p))), ...free])].slice(0, 5).concat('openrouter/free');
+const ordered = [...new Set([...PREFERRED.flatMap((p) => free.filter((id) => id.startsWith(p) || id.startsWith('~' + p))), ...free])].slice(0, 6);
 let out = null, used = '';
 for (const model of ordered) {
   try {
