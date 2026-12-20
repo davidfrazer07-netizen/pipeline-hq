@@ -1,3 +1,4 @@
+import { research } from './web.js?v=1797792203';
 // Pipeline HQ data layer for GitHub Pages.
 // The team's data lives encrypted in data/hq.enc.json in this repo (AES-256-GCM, same format as EVA).
 // This module gives the dashboard the same small API it had on claude.ai:
@@ -208,7 +209,18 @@ async function ask(prompt, opts = {}) {
 function remember(id) { if (id && id !== 'openrouter/free') try { localStorage.setItem(LS_MODEL, JSON.stringify({ id, at: Date.now() })); } catch { /* */ } }
 const sample = Object.assign((p, o) => ask(p, o), {
   json: async (p, o) => (await ask(p, { ...o, json: true })).out,
-  limits: async () => ({ webSearch: false }),
+  limits: async () => ({ webSearch: true }),
+  research: (questions, o = {}) => research(questions, async (p) => (await ask(p, { signal: o.signal })).text, o),
+  // Hand Dave's messages to the GitHub runner, which can search the web. False if the token lacks Actions permission.
+  cloud: async () => {
+    const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/answer.yml/dispatches`, {
+      method: 'POST', headers: { Authorization: `Bearer ${conn().token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' }) });
+    if (r.status !== 204) console.log('[HQ] cloud engine not available', r.status);
+    return r.status === 204;
+  },
+  // Pull the latest data now and redraw.
+  refresh: async () => { try { if (await fetchData(true)) emit(); } catch (e) { console.log('[HQ] refresh', e); } },
 });
 
 // ---------- login / settings ----------

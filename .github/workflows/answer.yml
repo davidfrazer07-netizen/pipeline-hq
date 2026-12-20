@@ -1,0 +1,32 @@
+name: Start engine (answer Dave's messages with web search)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: hq-data
+  cancel-in-progress: false
+jobs:
+  answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Answer messages
+        env:
+          HQ_PASSPHRASE: ${{ secrets.HQ_PASSPHRASE }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          HQ_MODE: answer
+        run: node engine/standup.mjs
+      - name: Save
+        if: always()
+        run: |
+          git config user.name "pipeline-hq"
+          git config user.email "pipeline-hq@users.noreply.github.com"
+          git add data/hq.enc.json
+          git diff --cached --quiet && exit 0
+          git commit -m "HQ: engine answers [skip ci]"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin main && break; sleep 3; done

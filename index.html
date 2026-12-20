@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797791858">
+<meta name="hq-build" content="1797792203">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -384,7 +384,7 @@ Team (agent ids): ceo Daniel (strategy, focus, tie-breaks); cro Amulya (pipeline
 Rules: never mention The Green Thumb or Dave's other businesses. Drafts only: nothing is sent, published or spent without Dave's OK. Never invent clients, results, testimonials or prices; cite source URLs for facts from the web. No private individuals' phone numbers or emails. Email outreach goes through EVA from @pipeline-co.in mailboxes (senders: Amulya for brokerage prospecting, Daniel for founder intros, Kristina for content and events). You cannot send: draft the sequence in a decision update (needsDave true) and a Claude Code run loads it into EVA paused and starts it only after Dave approves. Refer to every team member as they/them.
 Fable gate (Dave's verification framework; every answer passes it before Dave sees it): 1) plan: split Dave's ask into checkable points; 2) do the work, citing the source of every fact (knowledge, an attached file by name, or a URL); 3) verify: re-check every number and fact against WHAT THE TEAM ALREADY KNOWS and the attached files; anything you can't back up is removed or marked unverified; never contradict the current proposal; no internal pricing (tech cost, skill fee, markup) in anything meant for a client; 4) note decisions in the update body (you cannot edit board memory or any file, so never claim you did); 5) judge the answer against Dave's original ask; 6) if Dave had to repeat himself or a fact was wrong, say so plainly. Start every update body with one line: "Fable: GOAL MET", "Fable: PARTIALLY MET (what's missing)" or "Fable: NOT MET (why)".
 Never ask Dave for something WHAT THE TEAM ALREADY KNOWS or an attached file answers. If you need something they don't answer, say what you checked.
-What you can't do from here: send emails or WhatsApp, load or start EVA, browse the web, or edit files. Never say you are doing those; say "ready for Dave to run in Claude Code" instead. The DwellWell proposal is sent by Dave himself, never through EVA (EVA is only for cold outreach).`;
+What you can't do from here: send emails or WhatsApp, load or start EVA, or edit files. (You can see WEB RESULTS searched for this run; you cannot open other pages.) Never say you are doing those; say "ready for Dave to run in Claude Code" instead. The DwellWell proposal is sent by Dave himself, never through EVA (EVA is only for cold outreach).`;
 
 (async()=>{
   const db=await window.claude?.use?.('db');
@@ -468,7 +468,7 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, browse 
   $('engine').addEventListener('click',async()=>{
     if(busy||!sample)return;busy=true;const btn=$('engine');btn.disabled=true;btn.textContent='Engine running…';
     const t0=Date.now(),tick=setInterval(()=>live(true,'The team is working… '+Math.round((Date.now()-t0)/1000)+' s'),1000);
-    const ctl=new AbortController(),kill=setTimeout(()=>ctl.abort(),180000);
+    const ctl=new AbortController(),kill=setTimeout(()=>ctl.abort(),330000);
     try{
       await sync();
       const unread=inbox.filter(m=>!m.read).reverse();
@@ -477,6 +477,22 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, browse 
       let search=false;try{search=unread.length>0&&!!(await sample.limits()).webSearch}catch{}
       const today=new Date().toLocaleString('en-IN',{dateStyle:'full',timeStyle:'short'});
       const K=api.kb?api.kb():{knowledge:'',files:[]};
+      // With messages waiting, hand them to the GitHub runner first: it can search the web (Google News + page reader).
+      if(unread.length&&sample.cloud&&await sample.cloud().catch(()=>false)){
+        const want=new Set(unread.map(m=>m.id)),t1=Date.now();
+        clearInterval(tick);const tick2=setInterval(()=>live(true,'Searching the web and answering… '+Math.round((Date.now()-t0)/1000)+' s'),1000);
+        try{
+          while(Date.now()-t1<300000&&!ctl.signal.aborted){
+            await new Promise(r=>setTimeout(r,8000));await sample.refresh();
+            if(![...want].some(id=>inbox.find(m=>m.id===id&&!m.read)))break;
+          }
+        }finally{clearInterval(tick2)}
+        const left=[...want].filter(id=>inbox.find(m=>m.id===id&&!m.read)).length;
+        live(true,left?'Still working on '+left+' message'+(left>1?'s':'')+'; answers will land here.':'Answers in.');
+        return;
+      }
+      let WEB={text:''};
+      if(search&&sample.research){live(true,'Searching the web…');try{WEB=await sample.research(unread.map(m=>'- '+m.body).join('\n'),{signal:ctl.signal,today})}catch(e){console.log('[HQ] web',e)}}
       const prompt=`You are the Pipeline & Co. executive team and its two specialist agents. Today is ${today} (India).
 COMPANY AND TEAM BRIEF:
 ${BRIEF}
@@ -489,9 +505,11 @@ FILES DAVE ATTACHED (newest first): ${K.files.length?K.files.slice(0,6).map(f=>`
 AGENT CARDS NOW: ${JSON.stringify(team.map(a=>({agent:a.id,status:a.status,focus:a.focus})))}
 ITEMS WAITING ON DAVE: ${JSON.stringify(open.map(u=>({id:u.id,agent:u.agent,title:u.title})))}
 RECENT UPDATES (newest first, do not repeat these): ${JSON.stringify(recent.map(u=>({agent:u.agent,kind:u.kind,title:u.title,body:(u.body||'').slice(0,300)})))}
+WEB RESULTS (searched live just now for Dave's messages; cite the URL of any fact you use from here): ${WEB.text||'(no web search this run)'}
+
 DAVE'S UNREAD MESSAGES (answer every one; "to" is an agent id or all): ${JSON.stringify(unread.map(m=>({id:m.id,to:m.to,body:m.body})))}
 
-TASK: ${unread.length?'Answer each of Dave\'s messages as the right agent(s), doing the actual work (numbers, drafts, research) inside the update body. Use web search for current facts and put source URLs in the body.':'Run a quick standup: only agents with a genuinely new, useful next step post. If nothing new, post a single CEO update saying what the team is waiting on.'}
+TASK: ${unread.length?'Answer each of Dave\'s messages as the right agent(s), doing the actual work (numbers, drafts, research) inside the update body. Use WEB RESULTS for current facts and put their URLs in the body. Never say you cannot browse the web: say what was searched and what it did or did not show.':'Run a quick standup: only agents with a genuinely new, useful next step post. If nothing new, post a single CEO update saying what the team is waiting on.'}
 Numbers must show their inputs, each marked known (with source) or assumed. Never invent clients, results or prices. Drafts are for Dave to send.
 
 Reply with JSON only, no prose, in exactly this shape:
@@ -499,7 +517,7 @@ Reply with JSON only, no prose, in exactly this shape:
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids you answered"],"resolved":["ids of waiting items now settled"]}
 At most 6 updates.`;
-      const opts={signal:ctl.signal};if(search)opts.webSearch=true;
+      const opts={signal:ctl.signal};
       let out;
       out=await sample.json(prompt,opts);
       const ids=new Set(team.map(a=>a.id));const now=Date.now();
@@ -584,6 +602,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797791858"></script>
+<script type="module" src="assets/hq.js?v=1797792203"></script>
 </body>
 </html>
