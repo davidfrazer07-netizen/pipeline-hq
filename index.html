@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797801144">
+<meta name="hq-build" content="1797803335">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -103,6 +103,46 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:13px}
 .empty{color:var(--mute);font-size:15px;margin:0}
 #feedsec{margin-top:36px}
+#threads{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;scrollbar-width:thin}
+#threads button{flex:none;display:flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border:2px solid var(--line);background:none;color:var(--ink);font:600 14px Archivo,sans-serif;cursor:pointer;position:relative}
+#threads button .mono{width:30px;height:30px;font-size:14px}
+#threads button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+#threads button[aria-selected=true] .mono{background:var(--bg);color:var(--ink)}
+#threads button .dot{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
+#chat{border:2px solid color-mix(in srgb,var(--ink) 25%,transparent);display:flex;flex-direction:column}
+#thread{list-style:none;margin:0;padding:14px;max-height:min(68vh,720px);min-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+#thread .empty{color:var(--mute);margin:auto;text-align:center}
+#thread .day{align-self:center;font:600 12px Archivo,sans-serif;color:var(--mute);padding:2px 10px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent);border-radius:20px;margin:6px 0}
+#thread .msg{max-width:min(600px,88%)}
+#thread .me{align-self:flex-end;background:var(--red);color:#fff;padding:9px 12px 7px;border-radius:16px 16px 4px 16px}
+#thread .me .body{white-space:pre-wrap;margin:0}
+#thread .me .meta{color:rgba(255,255,255,.8);font-size:12px;text-align:right;margin-top:3px}
+#thread .me a{color:#fff}
+#thread .them{align-self:flex-start;display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;align-items:end}
+#thread .them .mono{width:30px;height:30px;font-size:14px}
+#thread .bub{background:color-mix(in srgb,var(--ink) 8%,transparent);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);padding:9px 12px 7px;border-radius:16px 16px 16px 4px;cursor:pointer}
+#thread .bub h4{margin:2px 0 4px;font:700 15px/1.3 Archivo,sans-serif;font-stretch:105%}
+#thread .bub .body{white-space:pre-wrap;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
+#thread .open .bub .body{display:block;-webkit-line-clamp:unset}
+#thread .bub .meta{font-size:12px;color:var(--mute);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+#thread .bub .who{font:700 12px Archivo,sans-serif;color:var(--red)}
+#thread .bub a{color:var(--red)}
+#thread .more{font:600 12px Archivo,sans-serif;color:var(--mute)}
+#teamhint{padding:10px 14px;margin:0;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+#csend{display:grid;grid-template-columns:40px minmax(0,1fr) 44px;gap:8px;align-items:end;padding:10px;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+#csend textarea{min-height:44px;max-height:160px;resize:none;margin:0;padding:10px 12px;border-radius:22px;line-height:1.35}
+#csend .clip{width:40px;height:44px;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+#csend .clip svg{width:22px;height:22px}
+#csend .sendb{width:44px;height:44px;border-radius:50%;border:0;background:var(--red);color:#fff;display:grid;place-items:center;cursor:pointer}
+#csend .sendb svg{width:20px;height:20px}
+#csend .sendb:disabled{opacity:.5}
+#csend .copts{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.onmac.sm{margin:0;font-size:13px}
+#teamhint[hidden],#csend[hidden]{display:none}
+#fab.away{transform:scale(0)!important;opacity:0!important;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){#fab.away{transition:transform .25s cubic-bezier(.3,1.4,.6,1),opacity .2s}}
+@media(max-width:600px){#thread{max-height:62vh;padding:10px}#thread .msg{max-width:92%}}
+
 .bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
 select{font:16px Archivo,sans-serif;min-height:44px;padding:0 10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
 #feed{list-style:none;margin:0;padding:0}
@@ -212,13 +252,18 @@ html{scrollbar-color:var(--red) transparent}
     <div id="team"><p class="empty">Loading the team…</p></div>
 
     <section id="feedsec">
-      <h2>Updates <small id="feedct"></small></h2>
-      <div class="bar">
-        <label for="who" class="role">Show</label>
-        <select id="who"><option value="">Everyone</option></select>
-        <select id="kind"><option value="">All types</option><option value="update">Updates</option><option value="decision">Needs your decision</option><option value="lead">Leads</option><option value="research">Research</option><option value="meeting">Board meetings</option></select>
+      <h2>Chats <small id="feedct"></small></h2>
+      <div id="threads" role="tablist" aria-label="Chats"></div>
+      <div id="chat">
+        <ol id="thread" aria-live="polite"><li class="empty">Loading…</li></ol>
+        <p id="teamhint" class="meta" hidden>This is everything from the team. To message the whole team, use the red button. To message one person, pick their chat above.</p>
+        <form id="csend" hidden>
+          <label class="clip" title="Attach files" aria-label="Attach files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 6.5 8.4 14.6a2 2 0 0 0 2.8 2.8l8-8a4 4 0 0 0-5.6-5.6l-8.1 8.1a6 6 0 0 0 8.5 8.5l7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="cfile" type="file" multiple hidden></label>
+          <textarea id="cbody" rows="1" placeholder="Message"></textarea>
+          <button id="cbtn" class="sendb" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-6 16-2.5-6.5z" fill="currentColor"/></svg></button>
+          <div class="copts"><label class="onmac sm"><input id="cmac" type="checkbox"> Run on my Mac mini</label><span id="cpicked" class="meta"></span><span id="cnote" class="meta"></span></div>
+        </form>
       </div>
-      <ul id="feed"><li class="empty" style="display:block">Loading updates…</li></ul>
     </section>
   </section>
 
@@ -235,19 +280,17 @@ html{scrollbar-color:var(--red) transparent}
 <div id="scrim" hidden></div>
 <div id="sheet" role="dialog" aria-modal="true" aria-label="Message the team" hidden>
     <div id="grab" aria-hidden="true"></div>
-    <h2>Message the team <button type="button" class="x" id="sheetx" aria-label="Close">×</button></h2>
+    <h2>Message the whole team <button type="button" class="x" id="sheetx" aria-label="Close">×</button></h2>
     <form id="send">
-      <label for="to" class="role">To</label>
-      <select id="to" style="width:100%;margin:4px 0 8px"><option value="all">Whole team</option></select>
+      <select id="to" hidden><option value="all">Whole team</option></select>
       <label for="body" class="role">Message</label>
-      <textarea id="body" placeholder="e.g. CFO, model pricing for a 15-agent brokerage in Whitefield"></textarea>
+      <textarea id="body" placeholder="e.g. Everyone: what should we focus on this week?"></textarea>
       <label class="onmac"><input id="onmac" type="checkbox"> Run on my Mac mini <span class="meta">(files, PDFs, EVA, email and WhatsApp drafts; sends only after you approve)</span></label>
       <label class="role" id="attach">Attach files <input id="filein" type="file" multiple style="display:block;margin-top:4px;font-size:14px;max-width:100%"></label>
       <ul id="picked"></ul>
       <div class="bar" style="margin-top:8px"><button id="sendbtn" class="btn pri" type="submit">Send to team</button></div>
-      <p id="note">Press Start engine for answers now, or the team picks it up at the 9am standup.</p>
+      <p id="note">To message one person, open their chat under Chats.</p>
     </form>
-    <details id="prev"><summary>Previous messages <small id="prevct" style="font-weight:500;color:var(--mute)"></small></summary><ul id="msgs"></ul></details>
 </div>
 
 <footer><div class="wrap">Pipeline &amp; Co. HQ on GitHub Pages · The team runs a standup at 9am IST every day and whenever you press Start engine. Nothing here is sent to brokerages.</div></footer>
@@ -260,7 +303,7 @@ const ago=ts=>{if(!ts)return 'no updates yet';const m=Math.round((Date.now()-ts)
 const when=ts=>new Date(ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const kinds={update:'Update',decision:'Needs your decision',lead:'Leads',research:'Research',meeting:'Board meeting'};
 const linkify=s=>esc(s).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>');
-let team=[],updates=[],sel='';
+let team=[],updates=[],sel='',inbox=[];
 
 function renderTeam(){
   window.hqState={team,updates};window.hqHook?.();
@@ -273,20 +316,39 @@ function renderTeam(){
     <p class="focus">${esc(a.focus||'')}</p>
     <div class="ago">${esc(ago(a.lastUpdate))}</div></button>`).join('');
   const opts='<option value="">Everyone</option>'+t.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}, ${esc(a.title)}</option>`).join('');
-  if($('who').options.length!==t.length+1){$('who').innerHTML=opts;$('who').value=sel}
   if($('to').options.length!==t.length+1){const v=$('to').value;$('to').innerHTML='<option value="all">Whole team</option>'+t.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}, ${esc(a.title)}</option>`).join('');$('to').value=[...$('to').options].some(o=>o.value===v)?v:'all'}
   sendLabel();
 }
 function agent(id){return team.find(a=>a.id===id)||{name:id||'?',title:''}}
 const openU=new Set();
+const isUnread=id=>{const seen=+(localStorage.getItem('hq.seen.'+(id||'team'))||0);return updates.some(u=>(!id||u.agent===id)&&u.ts>seen)};
+function renderThreads(){
+  const t=[...team].sort((a,b)=>(a.order??99)-(b.order??99));
+  const btn=(id,name,letter)=>`<button role="tab" data-t="${esc(id)}" aria-selected="${sel===id}"><span class="mono">${esc(letter)}</span>${esc(name)}${sel!==id&&isUnread(id)?'<span class="dot" aria-label="new"></span>':''}</button>`;
+  $('threads').innerHTML=btn('','Team','T')+t.map(a=>btn(a.id,a.name,(a.name||'?')[0])).join('');
+}
+let lastThread=null;
 function renderFeed(){
   window.hqState={team,updates};window.hqHook?.();
-  const k=$('kind').value;
-  const list=updates.filter(u=>(!sel||u.agent===sel)&&(!k||u.kind===k));
-  $('feedct').textContent=list.length?list.length+' shown':'';
-  $('feed').innerHTML=list.length?list.map(u=>{const a=agent(u.agent);const long=(u.body||'').length>110||(u.body||'').split('\n').length>3;return `<li class="item${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><div class="mono">${esc((a.name||'?')[0])}</div><div>
-    <div class="meta"><span class="tag ${esc(u.needsDave&&u.done?'':u.kind)}">${esc(u.needsDave&&u.done?'Decided':kinds[u.kind]||'Update')}</span><span>${esc(a.name)}${a.title?', '+esc(a.title):''}</span><span>${esc(when(u.ts))}</span>${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>
-    <h3>${esc(u.title)}</h3><p class="body">${linkify(u.body)}</p>${long?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`}).join(''):'<li class="empty" style="display:block">No updates here yet.</li>';
+  renderThreads();
+  const ib=inbox;
+  const items=[...updates.filter(u=>!sel||u.agent===sel).map(u=>({t:u.ts,u})),...ib.filter(m=>sel?m.to===sel:m.to==='all').map(m=>({t:m.ts,m}))].sort((a,b)=>a.t-b.t).slice(-80);
+  const box=$('thread'),stick=lastThread!==sel||box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  let day='';
+  box.innerHTML=items.length?items.map(({t,u,m})=>{
+    const d=new Date(t).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});const sep=d!==day?`<li class="day">${esc(d)}</li>`:'';day=d;
+    const time=new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
+    if(m)return sep+`<li class="msg me"><p class="body">${linkify(m.body)}</p><div class="meta">${time}${m.mac?' · Mac mini':''} · ${m.read?'Answered':'Waiting'}</div></li>`;
+    const a=agent(u.agent),tag=u.needsDave&&u.done?'Decided':u.kind!=='update'?kinds[u.kind]:'';
+    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub">${!sel?`<div class="who">${esc(a.name)}</div>`:''}<h4>${esc(u.title)}</h4><p class="body">${linkify(u.body)}</p>${(u.body||'').length>260||(u.body||'').split('\n').length>6?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
+  }).join(''):`<li class="empty">${sel?'No messages with '+esc(agent(sel).name)+' yet. Say hello below.':'No updates yet.'}</li>`;
+  if(stick)box.scrollTop=box.scrollHeight;
+  requestAnimationFrame(()=>typeof fabCheck==='function'&&fabCheck());
+  const cur=$('threads').querySelector('[aria-selected=true]');if(cur){const tb=$('threads');const l=cur.offsetLeft-tb.offsetLeft;if(l<tb.scrollLeft||l+cur.offsetWidth>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=l-12}
+  if(lastThread!==sel){lastThread=sel;$('cbody').placeholder=sel?'Message '+agent(sel).name:'Message';}
+  $('csend').hidden=!sel;$('teamhint').hidden=!!sel;
+  $('feedct').textContent=sel?agent(sel).title||'':'whole team';
+  try{localStorage.setItem('hq.seen.'+(sel||'team'),String(Date.now()))}catch{}
   const need=updates.filter(u=>u.needsDave&&!u.done);
   $('needct').textContent=need.length?need.length+' open':'';
   const kept={},foc=document.activeElement?.id;document.querySelectorAll('#needs textarea').forEach(t=>kept[t.id]=t.value);
@@ -295,12 +357,16 @@ function renderFeed(){
     <div class="acts"><button class="btn sm ok" data-act="approved">Approve</button><button class="btn sm no" data-act="rejected">Reject</button><button class="lnk" data-act="done">Just mark done</button></div></li>`).join(''):'<li class="empty" style="border:0;padding:0">Nothing waiting.</li>';
   for(const [id,v] of Object.entries(kept)){const t=$(id);if(t)t.value=v}if(foc&&$(foc))$(foc).focus();
 }
-function sendLabel(){const v=$('to').value;$('sendbtn').textContent=v&&v!=='all'?'Send to '+agent(v).name:'Send to team'}
+function sendLabel(){$('sendbtn').textContent='Send to team'}
 $('to').addEventListener('change',sendLabel);
-$('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=sel===c.dataset.id?'':c.dataset.id;$('who').value=sel;renderTeam();renderFeed()});
-$('who').addEventListener('change',e=>{sel=e.target.value;renderTeam();renderFeed()});
-$('kind').addEventListener('change',renderFeed);
-$('feed').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li.item');if(!li||getSelection().toString())return;const id=li.dataset.u;openU.has(id)?openU.delete(id):openU.add(id);li.classList.toggle('open');const m=li.querySelector('.more');if(m)m.textContent=li.classList.contains('open')?'Show less':'Read more'});
+$('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=sel===c.dataset.id?'':c.dataset.id;renderTeam();renderFeed();if(sel)$('feedsec').scrollIntoView({behavior:'smooth',block:'start'})});
+$('threads').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;sel=b.dataset.t;renderTeam();renderFeed();if(sel)setTimeout(()=>$('cbody').focus({preventScroll:true}),50)});
+$('thread').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li.them');if(!li||getSelection().toString())return;const id=li.dataset.u;openU.has(id)?openU.delete(id):openU.add(id);li.classList.toggle('open');const m=li.querySelector('.more');if(m)m.textContent=li.classList.contains('open')?'Show less':'Read more'});
+// Hide the team button while a person's chat box is on screen, so it never covers Send.
+const fabCheck=()=>{const c=$('csend');let on=false;if(!c.hidden){const r=c.getBoundingClientRect();on=r.bottom>0&&r.top<innerHeight}$('fab').classList.toggle('away',on)};
+addEventListener('scroll',fabCheck,{passive:true});addEventListener('resize',fabCheck);
+$('cbody').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(160,t.scrollHeight)+'px'});
+$('cfile').addEventListener('change',()=>{const n=$('cfile').files.length;$('cpicked').textContent=n?n+' file'+(n>1?'s':'')+' attached':''});
 // Floating Message button and panel
 // Spring physics for the message panel: real mass/stiffness/damping, carries finger velocity.
 const SH=$('sheet'),SC=$('scrim'),FAB=$('fab');
@@ -372,7 +438,6 @@ const endDrag=e=>{
 };
 for(const el of [$('grab'),SH.querySelector('h2')]){el.addEventListener('pointerdown',startDrag);el.addEventListener('pointermove',moveDrag);el.addEventListener('pointerup',endDrag);el.addEventListener('pointercancel',endDrag)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!SH.hidden&&sp.to===1)closeSheet()});
-$('msgs').addEventListener('click',e=>{const t=e.target.closest('.txt');if(t)t.parentElement.classList.toggle('open')});
 setInterval(()=>{renderTeam();renderFeed()},60000);
 
 const live=(ok,txt)=>{$('live').className=ok?'':'off';$('live').querySelector('span').textContent=txt};
@@ -394,13 +459,11 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
   if(!db){clearTimeout(timer);live(false,'Offline. Open this page signed in to claude.ai.');$('team').innerHTML='<p class="empty">Live data needs you signed in to claude.ai.</p>';$('engine').disabled=true;return}
   const ok=()=>{clearTimeout(timer);if(!busy)live(true,'Live')};
   const fail=()=>{clearTimeout(timer);live(false,'Connection lost. Updates will resume when it reconnects.')};
-  let inbox=[],busy=false,synced=false;
+  let busy=false,synced=false;
   db.collection('team').onSnapshot(s=>{ok();team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();renderFeed()},fail);
   db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
-  db.collection('inbox').orderBy('ts','desc').limit(30).onSnapshot(s=>{
-    inbox=s.docs.map(d=>({id:d.id,...d.data()}));
-    $('prevct').textContent=inbox.length?'· '+inbox.length:'';
-    $('msgs').innerHTML=inbox.length?inbox.map(m=>{const to=m.to==='all'?'Whole team':agent(m.to).name;return `<li><span class="meta">To ${esc(to)} · ${esc(when(m.ts))} · ${m.read?'answered':'waiting for the team'}</span><span class="txt">${esc(m.body)}</span></li>`}).join(''):'<li class="empty">No messages yet.</li>'},()=>{});
+  db.collection('inbox').orderBy('ts','desc').limit(200).onSnapshot(s=>{
+    inbox=s.docs.map(d=>({id:d.id,...d.data()}));renderFeed()},()=>{});
 
   // Notion bridge: the 9am cloud standup writes to HQ Feed; Dave's messages are copied to HQ Inbox.
   const mcp=await window.claude?.use?.('mcp');
@@ -453,16 +516,31 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
   $('files').addEventListener('click',async e=>{const b=e.target.closest('[data-file]');if(!b)return;const t=b.textContent;b.textContent='Opening…';
     try{await api.files.open(b.dataset.file)}catch(err){alertNote('Could not open the file. Try again.')}b.textContent=t});
   const alertNote=t=>{$('note').textContent=t};
-  $('send').addEventListener('submit',async e=>{e.preventDefault();let body=$('body').value.trim();const fl=[...$('filein').files];if(!body&&!fl.length)return;
-    const btn=e.target.querySelector('button');btn.disabled=true;const to=$('to').value;
-    try{
-      const names=[],unread=[];
-      for(const [i,f] of fl.entries()){$('note').textContent=`Uploading ${f.name} (${i+1} of ${fl.length})…`;const r=await api.files.add(f,{to,note:body.slice(0,300)});names.push(f.name);if(!r.readable)unread.push(f.name)}
-      if(names.length)body=(body||'Please read the attached file'+(names.length>1?'s':'')+'.')+'\nAttached: '+names.join(', ');
-      const mac=$('onmac').checked;await sendMsg(to,body,mac);$('body').value='';$('onmac').checked=false;$('filein').value='';showPicked();
-      $('note').textContent='Sent.'+(unread.length?` The team can see the name of ${unread.join(', ')} but can't read inside it (images and Office files). Save it as PDF or text if they need the contents.`:'')+(mac?' Your Mac mini picks it up within 2 minutes (it must be on).':' Press Start engine for an answer now, or it waits for the 9am standup.')}
-    catch(err){$('note').textContent=String(err?.message||'').includes('15 MB')?err.message+'. Attach a smaller file.':'Could not send. Check you are signed in and try again.'}
+  // Send a message (with any files) to one agent or the whole team.
+  async function sendWithFiles(to,body,fl,mac,note){
+    const names=[],unread=[];
+    for(const [i,f] of fl.entries()){note.textContent=`Uploading ${f.name} (${i+1} of ${fl.length})…`;const r=await api.files.add(f,{to,note:body.slice(0,300)});names.push(f.name);if(!r.readable)unread.push(f.name)}
+    if(names.length)body=(body||'Please read the attached file'+(names.length>1?'s':'')+'.')+'\nAttached: '+names.join(', ');
+    await sendMsg(to,body,mac);
+    note.textContent=unread.length?`They can see the name of ${unread.join(', ')} but can't read inside it. Save it as PDF if they need the contents.`:'';
+  }
+  const sendErr=err=>String(err?.message||'').includes('15 MB')?err.message+'. Attach a smaller file.':'Could not send. Check you are signed in and try again.';
+  // Floating button: whole team only.
+  $('send').addEventListener('submit',async e=>{e.preventDefault();const body=$('body').value.trim(),fl=[...$('filein').files];if(!body&&!fl.length)return;
+    const btn=$('sendbtn');btn.disabled=true;const mac=$('onmac').checked;
+    try{await sendWithFiles('all',body,fl,mac,$('note'));$('body').value='';$('filein').value='';$('onmac').checked=false;showPicked();
+      $('note').textContent=($('note').textContent+' Sent. '+(mac?'Your Mac mini picks it up within 2 minutes.':'The team is on it.')).trim();
+      sel='';renderTeam();renderFeed();if(!mac)$('engine').click();setTimeout(()=>closeSheet(),900)}
+    catch(err){$('note').textContent=sendErr(err)}
     btn.disabled=false});
+  // Chat box: message the person whose chat is open.
+  $('csend').addEventListener('submit',async e=>{e.preventDefault();if(!sel)return;const body=$('cbody').value.trim(),fl=[...$('cfile').files];if(!body&&!fl.length)return;
+    const btn=$('cbtn');btn.disabled=true;const mac=$('cmac').checked;
+    try{await sendWithFiles(sel,body,fl,mac,$('cnote'));$('cbody').value='';$('cbody').style.height='';$('cfile').value='';$('cpicked').textContent='';$('cmac').checked=false;
+      if(mac)$('cnote').textContent=($('cnote').textContent+' Your Mac mini picks it up within 2 minutes.').trim();else $('engine').click()}
+    catch(err){$('cnote').textContent=sendErr(err)}
+    btn.disabled=false});
+  $('cbody').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();$('csend').requestSubmit()}});
 
   // Start engine: ask Claude now, as the team, and post the answers.
   const sample=await window.claude?.use?.('sample');
@@ -606,6 +684,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797801144"></script>
+<script type="module" src="assets/hq.js?v=1797803335"></script>
 </body>
 </html>
