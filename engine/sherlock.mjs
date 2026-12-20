@@ -98,7 +98,7 @@ const body = [used.startsWith('feeds only') ? `Fable: PARTIALLY MET (free AI mod
 ].filter(Boolean).join('\n');
 const date = new Date(now + 330 * 60000).toISOString().slice(0, 10);
 d.updates[`u${now}-sherlock`] = { agent: 'sherlock', kind: 'research', title: `Market brief ${date}: ${sec.launches.length} launches, ${sec.rera.length} RERA, ${sec.market.length} market`, body, ts: now, needsDave: false, done: false, source: 'sherlock' };
-d.team.sherlock = { ...(d.team.sherlock || { name: 'Sherlock', title: 'Specialist agent', order: 9 }), status: 'idle', statusText: 'Brief posted', focus: `Daily market brief: ${total} stories today. Next brief tomorrow before 9am.`, lastUpdate: now };
+d.team.sherlock = { ...{ name: 'Sherlock', title: 'Specialist agent', order: 9, kind: 'specialist', lane: 'Daily market brief: launches, RERA, market; intel on a named brokerage or developer', ...(d.team.sherlock || {}) }, status: 'idle', statusText: 'Brief posted', focus: `Daily market brief: ${total} stories today. Next brief tomorrow before 9am.`, lastUpdate: now };
 d.sherlockSeen = [...[...sec.launches, ...sec.rera, ...sec.market].map((p) => key(list[p.n - 1].title)), ...(d.sherlockSeen || [])].slice(0, 400);
 await writeFile(FILE, JSON.stringify(await encryptJSON(d, PASS)) + '\n');
 console.log(`Sherlock posted ${total} stories with ${used}`);

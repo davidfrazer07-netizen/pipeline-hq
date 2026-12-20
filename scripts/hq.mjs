@@ -89,7 +89,7 @@ else if (cmd === 'post') {
 }
 else if (cmd === 'card') {
   const [agent, json] = args; if (!AGENTS.includes(agent)) die('unknown agent');
-  out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
+  out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus', 'kind', 'lane', 'name', 'title'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
 }
 else if (cmd === 'read' || cmd === 'done') {
   out(await change(`HQ: ${cmd} ${args.length}`, (d) => { const col = cmd === 'read' ? 'inbox' : 'updates', k = cmd === 'read' ? 'read' : 'done'; const hit = []; for (const id of args) if (d[col][id]) { d[col][id][k] = true; hit.push(id); } return { [k]: hit }; }));

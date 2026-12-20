@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797724912">
+<meta name="hq-build" content="1797724965">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -77,6 +77,17 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 .st.blocked{color:var(--red)}
 .focus{font-size:15px;margin:2px 0 0;flex:1}
 .ago{font-size:13px;color:var(--mute)}
+@media(max-width:600px){
+#team{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.card{min-height:0;padding:12px 6px 10px;gap:6px;align-items:center;text-align:center}
+.card .top{flex-direction:column;gap:6px}
+.card .mono{width:38px;height:38px;font-size:16px}
+.card h3{font-size:15px;line-height:1.15;overflow-wrap:anywhere}
+.card .role{font-size:12px;line-height:1.2}
+.card .st{font-size:12px;justify-content:center;max-width:100%}
+.card .st span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .focus,.card .ago{display:none}
+}
 #needs{list-style:none;margin:0 0 32px;padding:0}
 #needs li{border-left:4px solid var(--red);padding:8px 0 10px 12px;margin-bottom:12px}
 #needs li .who{font-size:13px;color:var(--mute)}
@@ -248,7 +259,7 @@ function renderTeam(){
   if(!t.length){$('team').innerHTML='<p class="empty">No agents yet.</p>';return}
   $('team').innerHTML=t.map(a=>`<button class="card${a.kind==='specialist'?' spec':''}" data-id="${esc(a.id)}" aria-pressed="${sel===a.id}">
     <div class="top"><div class="mono">${esc((a.name||'?')[0])}</div><div><h3>${esc(a.name)}</h3><div class="role">${esc(a.title)}</div></div></div>
-    <div class="st ${esc(a.status||'idle')}"><i></i>${esc(a.statusText||a.status||'Idle')}</div>
+    <div class="st ${esc(a.status||'idle')}"><i></i><span>${esc(a.statusText||a.status||'Idle')}</span></div>
     <p class="focus">${esc(a.focus||'')}</p>
     <div class="ago">${esc(ago(a.lastUpdate))}</div></button>`).join('');
   const opts='<option value="">Everyone</option>'+t.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}, ${esc(a.title)}</option>`).join('');
