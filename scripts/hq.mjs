@@ -77,8 +77,19 @@ else if (cmd === 'attach') {
 else if (cmd === 'ask') {
   // Put a message in the team inbox, as if sent from the dashboard. Usage: ask <agent|all> "<text>"
   const to = AGENTS.includes(args[0]) ? args[0] : 'all', body = String(args[1] || '').trim();
+  const mac = args[2] === '--mac';
   if (!body) throw new Error('usage: ask <agent|all> "text"');
-  out(await change('HQ: message to the team', (d) => { const id = 'm' + Date.now(); d.inbox[id] = { to, body, ts: Date.now(), read: false }; return { id }; }));
+  out(await change('HQ: message to the team', (d) => { const id = 'm' + Date.now(); d.inbox[id] = { to, body, ts: Date.now(), read: false, ...(mac ? { mac: true } : {}) }; return { id }; }));
+}
+else if (cmd === 'outbox') {
+  // Sends waiting on Dave: decided ones come back with decision approved/rejected.
+  if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main');
+  const d = await load();
+  out(Object.entries(d.updates).filter(([, u]) => u.outbox && !u.outboxDone).map(([id, u]) => ({ id, outbox: u.outbox, decision: u.decision || null, note: u.decisionNote || '' })));
+}
+else if (cmd === 'outbox-done') {
+  const [id, result] = args;
+  out(await change('HQ: send result', (d) => { if (!d.updates[id]) die('no such update'); d.updates[id].outboxDone = Date.now(); d.updates[id].outboxResult = String(result || '').slice(0, 300); return { id }; }));
 }
 else if (cmd === 'post') {
   const list = [].concat(JSON.parse(args[0] || '[]'));
@@ -87,7 +98,7 @@ else if (cmd === 'post') {
     list.forEach((u, i) => {
       if (!AGENTS.includes(u.agent) || !u.title) return;
       const id = `u${now + i}-${u.agent}`; ids.push(id);
-      d.updates[id] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: String(u.title).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: 'claude-code' };
+      d.updates[id] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: String(u.title).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: u.source || 'claude-code', ...(u.outbox ? { outbox: String(u.outbox), needsDave: true } : {}) };
       if (d.team[u.agent]) d.team[u.agent].lastUpdate = now + i;
     });
     return { posted: ids };

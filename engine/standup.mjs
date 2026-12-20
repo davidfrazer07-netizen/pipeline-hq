@@ -29,7 +29,7 @@ const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const BRIEF = html.slice(html.indexOf('const BRIEF=`') + 13, html.indexOf('`;', html.indexOf('const BRIEF=`')));
 const team = Object.entries(d.team).map(([id, a]) => ({ agent: id, name: a.name, status: a.status, focus: a.focus }));
 const ups = Object.entries(d.updates).map(([id, u]) => ({ id, ...u })).sort((a, b) => b.ts - a.ts);
-const unread = Object.entries(d.inbox).map(([id, m]) => ({ id, ...m })).filter((m) => !m.read).sort((a, b) => a.ts - b.ts);
+const unread = Object.entries(d.inbox).map(([id, m]) => ({ id, ...m })).filter((m) => !m.read && !m.mac).sort((a, b) => a.ts - b.ts);
 const files = Object.values(d.files || {}).filter((f) => !f.removed).sort((a, b) => b.ts - a.ts);
 const open = ups.filter((u) => u.needsDave && !u.done);
 if (ANSWER && !unread.length) { console.log('No unread messages'); process.exit(0); }

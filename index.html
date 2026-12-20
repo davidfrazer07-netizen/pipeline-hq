@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797792203">
+<meta name="hq-build" content="1797794464">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -133,6 +133,7 @@ select{font:16px Archivo,sans-serif;min-height:44px;padding:0 10px;border:2px so
 #grab{display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 10px;touch-action:none}
 #sheet h2{touch-action:none}}
 #sheet h2{margin-top:0}
+.onmac{display:flex;gap:8px;align-items:flex-start;margin:4px 0 10px;font-size:14px;line-height:1.35}.onmac input{width:18px;height:18px;margin-top:1px;accent-color:var(--red);flex:none}.onmac .meta{display:block}
 #sheet .x{background:none;border:0;color:var(--ink);font:700 26px/1 Archivo,sans-serif;min-width:44px;min-height:44px;cursor:pointer}
 @media(max-width:600px){#sheet{right:0;left:0;bottom:0;width:100%;max-height:88dvh;border-width:4px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}}
 #prev{margin-top:16px;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
@@ -240,6 +241,7 @@ html{scrollbar-color:var(--red) transparent}
       <select id="to" style="width:100%;margin:4px 0 8px"><option value="all">Whole team</option></select>
       <label for="body" class="role">Message</label>
       <textarea id="body" placeholder="e.g. CFO, model pricing for a 15-agent brokerage in Whitefield"></textarea>
+      <label class="onmac"><input id="onmac" type="checkbox"> Run on my Mac mini <span class="meta">(files, PDFs, EVA, email and WhatsApp drafts; sends only after you approve)</span></label>
       <label class="role" id="attach">Attach files <input id="filein" type="file" multiple style="display:block;margin-top:4px;font-size:14px;max-width:100%"></label>
       <ul id="picked"></ul>
       <div class="bar" style="margin-top:8px"><button id="sendbtn" class="btn pri" type="submit">Send to team</button></div>
@@ -424,8 +426,8 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
   }
   setInterval(sync,300000);
 
-  async function sendMsg(to,body){
-    const ts=Date.now(),id='m'+ts;await db.doc('inbox/'+id).set({to,body,ts,read:false});
+  async function sendMsg(to,body,mac){
+    const ts=Date.now(),id='m'+ts;await db.doc('inbox/'+id).set({to,body,ts,read:false,...(mac?{mac:true}:{})});
     if(mcp)notion('notion-create-pages',{parent:{type:'data_source_id',data_source_id:INBOX.replace('collection://','')},allow_async:false,pages:[{properties:{Message:body.slice(0,1900),To:to,TS:ts,Status:'New',DashId:id}}]}).then(r=>{const u=r?.pages?.[0]?.url;if(u)db.doc('inbox/'+id).update({notionUrl:u})}).catch(err=>console.log('[HQ] Notion copy failed',err?.code||err));
   }
   // Approve / Reject: tell the agent, record the decision, clear the item, start the engine.
@@ -457,8 +459,8 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
       const names=[],unread=[];
       for(const [i,f] of fl.entries()){$('note').textContent=`Uploading ${f.name} (${i+1} of ${fl.length})…`;const r=await api.files.add(f,{to,note:body.slice(0,300)});names.push(f.name);if(!r.readable)unread.push(f.name)}
       if(names.length)body=(body||'Please read the attached file'+(names.length>1?'s':'')+'.')+'\nAttached: '+names.join(', ');
-      await sendMsg(to,body);$('body').value='';$('filein').value='';showPicked();
-      $('note').textContent='Sent.'+(unread.length?` The team can see the name of ${unread.join(', ')} but can't read inside it (images and Office files). Save it as PDF or text if they need the contents.`:'')+' Press Start engine for an answer now, or it waits for the 9am standup.'}
+      const mac=$('onmac').checked;await sendMsg(to,body,mac);$('body').value='';$('onmac').checked=false;$('filein').value='';showPicked();
+      $('note').textContent='Sent.'+(unread.length?` The team can see the name of ${unread.join(', ')} but can't read inside it (images and Office files). Save it as PDF or text if they need the contents.`:'')+(mac?' Your Mac mini picks it up within 2 minutes (it must be on).':' Press Start engine for an answer now, or it waits for the 9am standup.')}
     catch(err){$('note').textContent=String(err?.message||'').includes('15 MB')?err.message+'. Attach a smaller file.':'Could not send. Check you are signed in and try again.'}
     btn.disabled=false});
 
@@ -471,7 +473,7 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
     const ctl=new AbortController(),kill=setTimeout(()=>ctl.abort(),330000);
     try{
       await sync();
-      const unread=inbox.filter(m=>!m.read).reverse();
+      const unread=inbox.filter(m=>!m.read&&!m.mac).reverse();
       const open=updates.filter(u=>u.needsDave&&!u.done);
       const recent=updates.slice(0,15);
       let search=false;try{search=unread.length>0&&!!(await sample.limits()).webSearch}catch{}
@@ -602,6 +604,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797792203"></script>
+<script type="module" src="assets/hq.js?v=1797794464"></script>
 </body>
 </html>
