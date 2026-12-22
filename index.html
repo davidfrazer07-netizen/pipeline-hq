@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797950109">
+<meta name="hq-build" content="1797950702">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -329,6 +329,8 @@ function md(src){
     if(/^fable:/i.test(t)){o+='<p class="fv">'+inl(t)+'</p>';i++;continue}
     o+='<p>'+inl(t)+'</p>';i++}
   return o}
+// Agents whose work needs real web digging: their chat always runs on the Mac mini (Claude Code), not the free cloud engine.
+const MACONLY=new Set(['leads']);
 let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];
 
 // Unread: an agent posted since you last had their chat open. First visit counts everything as read.
@@ -365,7 +367,7 @@ function renderFeed(){
   }).join(''):`<li class="empty">${sel?'No messages with '+esc(agent(sel).name)+' yet. Say hello below.':'No updates yet.'}</li>`;
   if(stick)box.scrollTop=box.scrollHeight;
   requestAnimationFrame(()=>typeof fabCheck==='function'&&fabCheck());
-  if(lastThread!==sel){lastThread=sel;$('cbody').placeholder=sel?'Message '+agent(sel).name:'Message';}
+  if(lastThread!==sel){lastThread=sel;$('cbody').placeholder=sel?'Message '+agent(sel).name:'Message';$('cmac').checked=MACONLY.has(sel);$('cmac').disabled=MACONLY.has(sel);}
   $('csend').hidden=!sel;
   $('chathead').firstChild.textContent='Chat with '+(agent(sel).name||'')+' ';$('feedct').textContent=agent(sel).title||'';
   try{localStorage.setItem('hq.seen.'+(sel||'team'),String(Date.now()))}catch{}
@@ -560,8 +562,8 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
     btn.disabled=false});
   // Chat box: message the person whose chat is open.
   $('csend').addEventListener('submit',async e=>{e.preventDefault();if(!sel)return;const body=$('cbody').value.trim(),fl=[...$('cfile').files];if(!body&&!fl.length)return;
-    const btn=$('cbtn');btn.disabled=true;const mac=$('cmac').checked;
-    try{await sendWithFiles(sel,body,fl,mac,$('cnote'));$('cbody').value='';$('cbody').style.height='';$('cfile').value='';$('cpicked').textContent='';$('cmac').checked=false;
+    const btn=$('cbtn');btn.disabled=true;const mac=$('cmac').checked||MACONLY.has(sel);
+    try{await sendWithFiles(sel,body,fl,mac,$('cnote'));$('cbody').value='';$('cbody').style.height='';$('cfile').value='';$('cpicked').textContent='';$('cmac').checked=MACONLY.has(sel);
       if(mac)$('cnote').textContent=($('cnote').textContent+' Your Mac mini picks it up within 2 minutes.').trim();else $('engine').click()}
     catch(err){$('cnote').textContent=sendErr(err)}
     btn.disabled=false});
@@ -709,6 +711,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797950109"></script>
+<script type="module" src="assets/hq.js?v=1797950702"></script>
 </body>
 </html>
