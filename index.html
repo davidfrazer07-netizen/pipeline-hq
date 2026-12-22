@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797949402">
+<meta name="hq-build" content="1797950109">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -118,6 +118,10 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 #thread .bub h4{margin:2px 0 4px;font:700 15px/1.3 Archivo,sans-serif;font-stretch:105%}
 #thread .bub .md{white-space:normal;margin:0;max-height:13.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
 #thread .open .bub .md{max-height:none;-webkit-mask-image:none;mask-image:none}
+#needs li[data-id]{cursor:pointer}
+#needs .ctx{background:none;border:0;padding:0;margin:0 0 8px;color:var(--red);font:600 13px Archivo,sans-serif;cursor:pointer}
+#thread .msg.flash .bub{animation:flash 1.6s ease-out}
+@keyframes flash{0%,30%{box-shadow:0 0 0 2px var(--red)}100%{box-shadow:0 0 0 2px transparent}}
 .md p{margin:0 0 6px}.md p:last-child,.md ul:last-child,.md ol:last-child{margin-bottom:0}
 .md .fv{font-size:12px;color:var(--mute);margin-bottom:5px}
 .md h5{margin:8px 0 3px;font:700 13px/1.3 Archivo,sans-serif;color:var(--red)}
@@ -368,14 +372,18 @@ function renderFeed(){
   const need=updates.filter(u=>u.needsDave&&!u.done);
   $('needct').textContent=need.length?need.length+' open':'';
   const kept={},foc=document.activeElement?.id;document.querySelectorAll('#needs textarea').forEach(t=>kept[t.id]=t.value);
-  $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(u.title)}</strong></p>
+  $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(u.title)}</strong></p><button type="button" class="ctx" data-ctx="${esc(u.id)}" data-a="${esc(u.agent)}">See it in ${esc(agent(u.agent).name)}'s chat ›</button>
     <label class="role" for="dn-${esc(u.id)}">Note for ${esc(agent(u.agent).name)} (optional)</label><textarea id="dn-${esc(u.id)}" placeholder="e.g. Yes, but keep it under 30 minutes"></textarea>
     <div class="acts"><button class="btn sm ok" data-act="approved">Approve</button><button class="btn sm no" data-act="rejected">Reject</button><button class="lnk" data-act="done">Just mark done</button></div></li>`).join(''):'<li class="empty" style="border:0;padding:0">Nothing waiting.</li>';
   for(const [id,v] of Object.entries(kept)){const t=$(id);if(t)t.value=v}if(foc&&$(foc))$(foc).focus();
 }
 function sendLabel(){$('sendbtn').textContent='Send to team'}
 $('to').addEventListener('change',sendLabel);
-$('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=c.dataset.id;try{localStorage.setItem('hq.chat',sel)}catch{}renderTeam();renderFeed();$('feedsec').scrollIntoView({behavior:'smooth',block:'start'})});
+function openChat(id,uid){sel=id;try{localStorage.setItem('hq.chat',sel)}catch{}if(uid)openU.add(uid);renderTeam();renderFeed();
+  const li=uid&&$('thread').querySelector(`[data-u="${CSS.escape(uid)}"]`);
+  if(li){li.scrollIntoView({behavior:'smooth',block:'center'});li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash')}
+  else $('feedsec').scrollIntoView({behavior:'smooth',block:'start'})}
+$('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;openChat(c.dataset.id)});
 $('thread').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li.them');if(!li||getSelection().toString())return;const id=li.dataset.u;openU.has(id)?openU.delete(id):openU.add(id);li.classList.toggle('open');const m=li.querySelector('.more');if(m)m.textContent=li.classList.contains('open')?'Show less':'Read more'});
 // Hide the team button while a person's chat box is on screen, so it never covers Send.
 const fabCheck=()=>{const c=$('csend');let on=false;if(!c.hidden){const r=c.getBoundingClientRect();on=r.bottom>0&&r.top<innerHeight}$('fab').classList.toggle('away',on)};
@@ -509,7 +517,9 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
     if(mcp)notion('notion-create-pages',{parent:{type:'data_source_id',data_source_id:INBOX.replace('collection://','')},allow_async:false,pages:[{properties:{Message:body.slice(0,1900),To:to,TS:ts,Status:'New',DashId:id}}]}).then(r=>{const u=r?.pages?.[0]?.url;if(u)db.doc('inbox/'+id).update({notionUrl:u})}).catch(err=>console.log('[HQ] Notion copy failed',err?.code||err));
   }
   // Approve / Reject: tell the agent, record the decision, clear the item, start the engine.
-  $('needs').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  $('needs').addEventListener('click',async e=>{const cx=e.target.closest('[data-ctx]');
+  if(cx||(!e.target.closest('button,textarea,label,input,a')&&e.target.closest('li[data-id]'))){const li=e.target.closest('li[data-id]'),u=updates.find(x=>x.id===li.dataset.id);if(u)openChat(u.agent,u.id);return}
+  const b=e.target.closest('[data-act]');if(!b)return;
     const li=b.closest('li'),id=li.dataset.id,u=updates.find(x=>x.id===id);if(!u)return;
     const act=b.dataset.act,note=($('dn-'+id)?.value||'').trim();
     li.querySelectorAll('button,textarea').forEach(x=>x.disabled=true);
@@ -699,6 +709,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797949402"></script>
+<script type="module" src="assets/hq.js?v=1797950109"></script>
 </body>
 </html>
