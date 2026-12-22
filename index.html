@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797960926">
+<meta name="hq-build" content="1797968676">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -314,7 +314,7 @@ html{scrollbar-color:var(--red) transparent}
       <select id="to" hidden><option value="all">Whole team</option></select>
       <label for="body" class="role">Message</label>
       <textarea id="body" placeholder="e.g. Everyone: what should we focus on this week?"></textarea>
-      <label class="onmac"><input id="onmac" type="checkbox"> Run on my Mac mini <span class="meta">(files, PDFs, EVA, email and WhatsApp drafts; sends only after you approve)</span></label>
+      <label class="onmac"><input id="onmac" type="checkbox"> Run on my Mac mini <span class="meta">(files, PDFs, EVA, email and WhatsApp drafts, Hands can use the screen; sends only after you approve)</span></label>
       <label class="role" id="attach">Attach files <input id="filein" type="file" multiple style="display:block;margin-top:4px;font-size:14px;max-width:100%"></label>
       <ul id="picked"></ul>
       <div class="bar" style="margin-top:8px"><button id="sendbtn" class="btn pri" type="submit">Send to team</button></div>
@@ -351,7 +351,7 @@ function md(src){
     o+='<p>'+inl(t)+'</p>';i++}
   return o}
 // Agents whose work needs real web digging: their chat always runs on the Mac mini (Claude Code), not the free cloud engine.
-const MACONLY=new Set(['leads','hands']);
+const MACONLY=new Set(['leads']);
 // Needs-you titles are always a question Dave can answer.
 var qT=window.qT=(t=>/\?/.test(t)?t:'Approve: '+t.replace(/[.!:;\s]+$/,'')+'?');
 let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];
@@ -676,7 +676,7 @@ Reply with JSON only, no prose, in exactly this shape:
 {"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; if needsDave it MUST be a yes/no question Dave can answer at a glance, naming the action and target, e.g. 'Send the v4 proposal to DwellWell today?' or 'Approve ₹12k/month for the Growth plan?'","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids you answered"],"resolved":["ids of waiting items now settled"],
-"handoffs":[{"from":"agent id","task":"only when a task needs Dave's Mac mini screen (an app or website with no other route): exact steps and what to report back. Hands never sends, pays, signs in or deletes"}]}
+"handoffs":[{"from":"agent id","task":"only when a task needs Dave's Mac mini screen (an app or website with no other route): exact steps and what to report back. the agent then does it itself with Hands (computer use) on the Mac mini, which never sends, pays, signs in or deletes"}]}
 At most 6 updates.`;
       const opts={signal:ctl.signal};
       let out;
@@ -688,7 +688,7 @@ At most 6 updates.`;
       for(const u of ups)if(!(out?.cards||[]).some(c=>c.agent===u.agent))await db.doc('team/'+u.agent).update({lastUpdate:now});
       for(const id of (out?.answered||[])){const m=inbox.find(x=>x.id===id);if(!m||m.read)continue;await db.doc('inbox/'+id).update({read:true});if(mcp&&m.notionUrl)notion('notion-update-page',{page_id:m.notionUrl,command:'update_properties',properties:{Status:'Done'}}).catch(()=>{})}
       for(const id of (out?.resolved||[]))if(open.some(u=>u.id===id))await db.doc('updates/'+id).update({done:true});
-      for(const [i,h] of (out?.handoffs||[]).filter(h=>h&&h.task).slice(0,2).entries())await db.doc(`inbox/m${now}h${i}`).set({to:'hands',body:`From ${agent(h.from)?.name||'the team'}: ${String(h.task).slice(0,1500)}`,ts:now+i,read:false,mac:true});
+      for(const [i,h] of (out?.handoffs||[]).filter(h=>h&&h.task).slice(0,2).entries())await db.doc(`inbox/m${now}h${i}`).set({to:(agent(h.from)?h.from:'ceo'),body:`Use Hands on the Mac mini: ${String(h.task).slice(0,1500)}`,ts:now+i,read:false,mac:true});
       live(true,ups.length?`Done. ${ups.length} new update${ups.length>1?'s':''}.`:'Done. Nothing new to report.');
     }catch(err){
       live(false,err?.code==='not_granted'?'Add your OpenRouter key in Settings to use the engine.':err?.code==='bad_key'?'OpenRouter refused the key. Check it in Settings.':err?.code==='daily_limit'?'You have used today\'s free OpenRouter requests. It resets tomorrow (adding $10 of credit raises the free limit to 1,000 a day).':err?.code==='rate_limited'?'All free models are busy right now. Try again in a minute.':err?.code==='model_failed'?'The free models did not give a usable answer. Try again.':err?.name==='AbortError'?'The engine took too long. Try again.':'The engine hit a problem. Try again.');
@@ -764,6 +764,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797960926"></script>
+<script type="module" src="assets/hq.js?v=1797968676"></script>
 </body>
 </html>

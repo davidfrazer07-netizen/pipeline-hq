@@ -27,7 +27,7 @@ const PASS = process.env.HQ_PASSPHRASE || (() => {
   try { return execFileSync('security', ['find-generic-password', '-s', 'eva-passphrase', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
   catch { die('Passphrase not in Keychain (item eva-passphrase)'); }
 })();
-const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research', 'sherlock', 'hands'];
+const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research', 'sherlock'];
 const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];
 const load = async () => existsSync(FILE) ? decryptJSON(JSON.parse(await readFile(FILE, 'utf8')), PASS) : { team: {}, updates: {}, inbox: {} };
 const hasRemote = () => { try { return !!git('remote'); } catch { return false; } };
@@ -135,6 +135,10 @@ else if (cmd === 'post') {
 else if (cmd === 'card') {
   const [agent, json] = args; if (!AGENTS.includes(agent)) die('unknown agent');
   out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus', 'kind', 'lane', 'name', 'title'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
+}
+else if (cmd === 'uncard') {
+  const [id, to = 'ceo'] = args; if (!id || AGENTS.includes(id)) die('usage: uncard <old agent id> [move inbox to]');
+  out(await change(`HQ: remove card ${id}`, (d) => { delete d.team[id]; let moved = 0; for (const m of Object.values(d.inbox)) if (m.to === id) { m.to = to; moved++; } return { removed: id, movedInbox: moved }; }));
 }
 else if (cmd === 'read' || cmd === 'done') {
   out(await change(`HQ: ${cmd} ${args.length}`, (d) => { const col = cmd === 'read' ? 'inbox' : 'updates', k = cmd === 'read' ? 'read' : 'done'; const hit = []; for (const id of args) if (d[col][id]) { d[col][id][k] = true; hit.push(id); } return { [k]: hit }; }));
