@@ -116,6 +116,7 @@ else if (cmd === 'post') {
       if (!AGENTS.includes(u.agent) || !u.title) return;
       const id = `u${now + i}-${u.agent}`; ids.push(id);
       d.updates[id] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: String(u.title).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: u.source || 'claude-code', ...(u.outbox ? { outbox: String(u.outbox), needsDave: !(() => { try { const o = JSON.parse(u.outbox); return o.auto && o.type === 'wa' && o.phone === '919611442107'; } catch { return false; } })() } : {}) };
+      if (d.updates[id].needsDave && !/\?/.test(d.updates[id].title)) d.updates[id].title = ('Approve: ' + d.updates[id].title.replace(/[.!:;\s]+$/, '') + '?').slice(0, 140);
       if (d.team[u.agent]) d.team[u.agent].lastUpdate = now + i;
     });
     return { posted: ids };

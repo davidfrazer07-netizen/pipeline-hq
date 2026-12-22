@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797950702">
+<meta name="hq-build" content="1797950844">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -331,6 +331,8 @@ function md(src){
   return o}
 // Agents whose work needs real web digging: their chat always runs on the Mac mini (Claude Code), not the free cloud engine.
 const MACONLY=new Set(['leads']);
+// Needs-you titles are always a question Dave can answer.
+var qT=window.qT=(t=>/\?/.test(t)?t:'Approve: '+t.replace(/[.!:;\s]+$/,'')+'?');
 let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];
 
 // Unread: an agent posted since you last had their chat open. First visit counts everything as read.
@@ -374,7 +376,7 @@ function renderFeed(){
   const need=updates.filter(u=>u.needsDave&&!u.done);
   $('needct').textContent=need.length?need.length+' open':'';
   const kept={},foc=document.activeElement?.id;document.querySelectorAll('#needs textarea').forEach(t=>kept[t.id]=t.value);
-  $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(u.title)}</strong></p><button type="button" class="ctx" data-ctx="${esc(u.id)}" data-a="${esc(u.agent)}">See it in ${esc(agent(u.agent).name)}'s chat ›</button>
+  $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(qT(u.title))}</strong></p><button type="button" class="ctx" data-ctx="${esc(u.id)}" data-a="${esc(u.agent)}">See it in ${esc(agent(u.agent).name)}'s chat ›</button>
     <label class="role" for="dn-${esc(u.id)}">Note for ${esc(agent(u.agent).name)} (optional)</label><textarea id="dn-${esc(u.id)}" placeholder="e.g. Yes, but keep it under 30 minutes"></textarea>
     <div class="acts"><button class="btn sm ok" data-act="approved">Approve</button><button class="btn sm no" data-act="rejected">Reject</button><button class="lnk" data-act="done">Just mark done</button></div></li>`).join(''):'<li class="empty" style="border:0;padding:0">Nothing waiting.</li>';
   for(const [id,v] of Object.entries(kept)){const t=$(id);if(t)t.value=v}if(foc&&$(foc))$(foc).focus();
@@ -503,7 +505,7 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
       for(const r of (f?.results||[])){
         const id='n'+pid(r.url);if(have.has(id)||!r.Title)continue;
         const ts=Number(r.TS)||Date.now(),ag=String(r.Agent||'ceo');
-        await db.doc('updates/'+id).set({agent:ag,kind:String(r.Kind||'update'),title:String(r.Title),body:String(r.Body||''),ts,needsDave:r.NeedsDave==='__YES__',done:false,source:'standup'});
+        await db.doc('updates/'+id).set({agent:ag,kind:String(r.Kind||'update'),title:r.NeedsDave==='__YES__'?qT(String(r.Title)):String(r.Title),body:String(r.Body||''),ts,needsDave:r.NeedsDave==='__YES__',done:false,source:'standup'});
         const a=team.find(t=>t.id===ag);
         if(a&&(r.Status||r.Focus)&&ts>(a.lastUpdate||0))await db.doc('team/'+ag).update({...(r.Status?{status:String(r.Status),statusText:({idle:'Ready',working:'Working',waiting:'Waiting on you',blocked:'Blocked'})[r.Status]||String(r.Status)}:{}),...(r.Focus?{focus:String(r.Focus)}:{}),lastUpdate:ts});
       }
@@ -622,7 +624,7 @@ TASK: ${unread.length?'Answer each of Dave\'s messages as the right agent(s), do
 Numbers must show their inputs, each marked known (with source) or assumed. Never invent clients, results or prices. Drafts are for Dave to send.
 
 Reply with JSON only, no prose, in exactly this shape:
-{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; a question if needsDave","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
+{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; if needsDave it MUST be a yes/no question Dave can answer at a glance, naming the action and target, e.g. 'Send the v4 proposal to DwellWell today?' or 'Approve ₹12k/month for the Growth plan?'","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids you answered"],"resolved":["ids of waiting items now settled"]}
 At most 6 updates.`;
@@ -631,7 +633,7 @@ At most 6 updates.`;
       out=await sample.json(prompt,opts);
       const ids=new Set(team.map(a=>a.id));const now=Date.now();
       const ups=(out?.updates||[]).filter(u=>ids.has(u.agent)&&u.title).slice(0,6);
-      for(const [i,u] of ups.entries())await db.doc(`updates/u${now+i}-${u.agent}`).set({agent:u.agent,kind:kinds[u.kind]?u.kind:'update',title:String(u.title).slice(0,140),body:String(u.body||'').slice(0,4000),ts:now+i,needsDave:!!u.needsDave,done:false,source:'engine'});
+      for(const [i,u] of ups.entries())await db.doc(`updates/u${now+i}-${u.agent}`).set({agent:u.agent,kind:kinds[u.kind]?u.kind:'update',title:(u.needsDave?qT(String(u.title)):String(u.title)).slice(0,140),body:String(u.body||'').slice(0,4000),ts:now+i,needsDave:!!u.needsDave,done:false,source:'engine'});
       for(const c of (out?.cards||[]))if(ids.has(c.agent))await db.doc('team/'+c.agent).update({status:['idle','working','waiting','blocked'].includes(c.status)?c.status:'idle',statusText:String(c.statusText||'').slice(0,40),focus:String(c.focus||'').slice(0,200),lastUpdate:now});
       for(const u of ups)if(!(out?.cards||[]).some(c=>c.agent===u.agent))await db.doc('team/'+u.agent).update({lastUpdate:now});
       for(const id of (out?.answered||[])){const m=inbox.find(x=>x.id===id);if(!m||m.read)continue;await db.doc('inbox/'+id).update({read:true});if(mcp&&m.notionUrl)notion('notion-update-page',{page_id:m.notionUrl,command:'update_properties',properties:{Status:'Done'}}).catch(()=>{})}
@@ -711,6 +713,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797950702"></script>
+<script type="module" src="assets/hq.js?v=1797950844"></script>
 </body>
 </html>

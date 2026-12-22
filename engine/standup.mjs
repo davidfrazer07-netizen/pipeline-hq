@@ -5,6 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { encryptJSON, decryptJSON } from '../assets/crypto.js';
 import { research } from '../assets/web.js';
 
+const qT = (t=>/\?/.test(t)?t:'Approve: '+t.replace(/[.!:;\s]+$/,'')+'?');
 const FILE = new URL('../data/hq.enc.json', import.meta.url);
 const PASS = process.env.HQ_PASSPHRASE, KEY = process.env.OPENROUTER_API_KEY;
 const ANSWER = process.env.HQ_MODE === 'answer'; // Start engine run: answer Dave's messages only
@@ -79,7 +80,7 @@ DAVE'S UNREAD MESSAGES (answer every one): ${JSON.stringify(unread.map((m) => ({
 TASK: First answer each of Dave's messages as the right agent, doing the work in the body; use WEB RESULTS for current facts with their URLs, and never say you can't browse the web. ${ANSWER ? '' : 'Then each agent with a genuinely new, useful next step posts one update.'} ${ANSWER ? "This is an on-demand run from Start engine: only answer the messages; do not post a standup summary." : 'Always include one CEO update titled "9am standup" summarising in 3 to 5 lines what each agent is doing today and what is waiting on Dave.'} Only state current facts, prices or company details that WEB RESULTS, the knowledge or a file supports, with the source; otherwise say what was searched and that it is unverified. Never invent clients, results or prices. What you can't do from here: send emails or WhatsApp, load or start EVA, or edit files. (You can see WEB RESULTS searched for this run; you cannot open other pages.) Never say you are doing those; say "ready for Dave to run in Claude Code" instead. The DwellWell proposal is sent by Dave himself, never through EVA (EVA is only for cold outreach). You cannot edit board memory or any file: never claim you recorded something there. Older messages may already be handled: only flag something as waiting on Dave if ITEMS WAITING ON DAVE lists it.
 
 Reply with JSON only:
-{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
+{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; if needsDave it MUST be a yes/no question Dave can answer at a glance, naming the action and target, e.g. 'Send the v4 proposal to DwellWell today?' or 'Approve ₹12k/month for the Growth plan?'","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids"],"resolved":["waiting item ids now settled"]}
 At most 8 updates.`;
@@ -101,7 +102,7 @@ if (!out) { console.log('No model answered: no standup posts today'); process.ex
 const ids = new Set(Object.keys(d.team));
 const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];
 (out.updates || []).filter((u) => ids.has(u.agent) && u.title).slice(0, 8).forEach((u, i) => {
-  d.updates[`u${now + i}-${u.agent}`] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: String(u.title).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: ANSWER ? 'engine' : 'standup' };
+  d.updates[`u${now + i}-${u.agent}`] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: (u.needsDave ? qT(String(u.title)) : String(u.title)).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: ANSWER ? 'engine' : 'standup' };
   d.team[u.agent].lastUpdate = now + i;
 });
 for (const c of out.cards || []) if (ids.has(c.agent)) Object.assign(d.team[c.agent], { status: ['idle', 'working', 'waiting', 'blocked'].includes(c.status) ? c.status : 'idle', statusText: String(c.statusText || '').slice(0, 40), focus: String(c.focus || '').slice(0, 200), lastUpdate: now });
