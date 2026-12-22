@@ -163,7 +163,7 @@ const files = {
   remove: (id) => queue((d) => { if (d.files?.[id]) d.files[id].removed = true; }),
 };
 // What the team already knows (synced from Dave's Pipeline & Co. folder by Claude Code) and attached files' text.
-const kb = () => ({ knowledge: data.knowledge || '', forwards: data.forwards || [], files: Object.entries(data.files || {}).filter(([, f]) => !f.removed).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.ts - a.ts) });
+const kb = () => ({ knowledge: data.knowledge || '', forwards: data.forwards || [], prospects: data.prospects || [], pains: data.pains || [], prospectsAt: data.prospectsAt || 0, files: Object.entries(data.files || {}).filter(([, f]) => !f.removed).map(([id, f]) => ({ id, ...f })).sort((a, b) => b.ts - a.ts) });
 
 // ---------- Start engine via OpenRouter (free models only) ----------
 // Only ids ending in ":free" (plus OpenRouter's own free router) are ever called, so a $0 key limit is never hit.

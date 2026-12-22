@@ -108,6 +108,16 @@ else if (cmd === 'forwards') {
     fileText: m.file && /\.(pdf|jpe?g|png|heic)$/i.test(m.file) && m.file.startsWith('/') ? readDoc(m.file) : '' }));
   out(await change('HQ: WhatsApp forwards', (d) => { d.forwards = last; d.forwardsAt = Date.now(); return { forwards: last.length }; }));
 }
+else if (cmd === 'prospects') {
+  // Compact copy of the Mac mini prospect database (bin/prospects sync) for the dashboard and engines.
+  const data = JSON.parse(await readFile(args[0], 'utf8'));
+  out(await change('HQ: prospects', (d) => { d.prospects = data.prospects || []; d.pains = data.pains || []; d.prospectsAt = Date.now(); return { prospects: d.prospects.length }; }));
+}
+else if (cmd === 'signals') {
+  // Sherlock's news signals on known prospects; the Mac runner merges them into the prospect database, then clears them.
+  if (args[0] === 'clear') out(await change('HQ: signals merged', (d) => { const n = (d.prospectSignals || []).length; d.prospectSignals = []; return { cleared: n }; }));
+  else { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out(d.prospectSignals || []); }
+}
 else if (cmd === 'post') {
   const list = [].concat(JSON.parse(args[0] || '[]'));
   out(await change(`HQ: ${list.length} update(s)`, (d) => {

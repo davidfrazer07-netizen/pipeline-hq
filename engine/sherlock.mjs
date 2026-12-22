@@ -32,6 +32,38 @@ for (const [type, q] of QUERIES) {
     }
   } catch (e) { console.log('feed failed', q, e.message); }
 }
+// Prospect watch: news about brokerages in our prospect database becomes a dated signal (pain-tagged on the Mac mini).
+{
+  const strip = (n) => String(n).replace(/\(.*?\)/g, '').replace(/\b(pvt|private|ltd|limited|llp|india)\b\.?/gi, '').replace(/\s+/g, ' ').trim();
+  const ps = (d.prospects || []).filter((p) => strip(p.company).length >= 6);
+  const hits = [];
+  const match = (it) => ps.filter((p) => it.title.toLowerCase().includes(strip(p.company).toLowerCase()));
+  for (const it of items) for (const p of match(it)) hits.push({ company: p.company, title: it.title, link: it.link, date: new Date(it.date).toISOString().slice(0, 10) });
+  // Rotate through prospects: 8 targeted searches a day, best tier first.
+  const order = [...ps].sort((a, b) => String(a.tier || 'C').localeCompare(String(b.tier || 'C')) || (b.score || 0) - (a.score || 0));
+  const start = (d.watchCursor || 0) % Math.max(order.length, 1);
+  for (const p of [...order.slice(start), ...order.slice(0, start)].slice(0, 8)) {
+    try {
+      const q = `"${strip(p.company)}" Bengaluru when:30d`;
+      const xml = await (await fetch(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-IN&gl=IN&ceid=IN:en`, { headers: { 'User-Agent': 'Mozilla/5.0' } })).text();
+      for (const it of xml.split('<item>').slice(1, 4)) {
+        const title = tag(it, 'title'), link = tag(it, 'link'), date = Date.parse(tag(it, 'pubDate'));
+        if (title && title.toLowerCase().includes(strip(p.company).toLowerCase())) hits.push({ company: p.company, title, link, date: new Date(date).toISOString().slice(0, 10) });
+      }
+    } catch (e) { console.log('watch failed', p.company, e.message); }
+  }
+  d.watchCursor = start + 8;
+  const known = new Set((d.watchSeen || []));
+  const fresh = hits.filter((h) => !known.has(h.company + '|' + h.title));
+  if (fresh.length) {
+    d.prospectSignals = [...(d.prospectSignals || []), ...fresh].slice(-200);
+    d.watchSeen = [...fresh.map((h) => h.company + '|' + h.title), ...(d.watchSeen || [])].slice(0, 600);
+    const t = now + 1;
+    d.updates[`u${t}-sherlock`] = { agent: 'sherlock', kind: 'lead', title: `${fresh.length} new signal${fresh.length > 1 ? 's' : ''} on our prospects`, body: ['Fable: GOAL MET (headlines that name a prospect)', ...fresh.slice(0, 6).map((h) => `- **${h.company}:** ${h.title.replace(/ - [^-]+$/, '').slice(0, 110)} ${h.link}`)].join('\n'), ts: t, needsDave: false, done: false, source: 'sherlock' };
+  }
+  console.log(`watch: ${ps.length} prospects, ${fresh.length} new signals`);
+  await writeFile(FILE, JSON.stringify(await encryptJSON(d, PASS)) + '\n');
+}
 const seen = new Set(d.sherlockSeen || []);
 const key = (t) => t.toLowerCase().replace(/ - [^-]+$/, '').replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 80);
 const fresh = [], keys = new Set();

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797950844">
+<meta name="hq-build" content="1797951665">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -122,6 +122,20 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 #needs .ctx{background:none;border:0;padding:0;margin:0 0 8px;color:var(--red);font:600 13px Archivo,sans-serif;cursor:pointer}
 #thread .msg.flash .bub{animation:flash 1.6s ease-out}
 @keyframes flash{0%,30%{box-shadow:0 0 0 2px var(--red)}100%{box-shadow:0 0 0 2px transparent}}
+#prosec{margin-top:28px}
+#pains{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+#pains button{flex:none;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);background:none;color:var(--ink);border-radius:999px;padding:6px 12px;font:600 13px Archivo,sans-serif;cursor:pointer;white-space:nowrap}
+#pains button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+#pains b{font-weight:700;margin-left:6px;opacity:.75}
+#painbar{margin:8px 0 10px}#angle{margin:0 0 8px;color:var(--mute);font-size:14px}#pnote{margin:6px 0 0}
+#plist{list-style:none;margin:0;padding:0}
+#plist li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent)}
+#plist .pc{font:700 15px Archivo,sans-serif}#plist .pm{grid-column:1;font-size:13px;color:var(--mute)}
+#plist .pk{grid-row:1/3;grid-column:2;display:flex;gap:6px;align-items:center;font-size:12px}
+#plist .ck{padding:2px 7px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);color:var(--mute)}
+#plist .ck.ok{border-color:var(--red);color:var(--ink)}
+#plist .pt{grid-column:1/3;display:flex;gap:5px;flex-wrap:wrap;margin-top:3px}
+#plist .pt span{font-size:11px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mute)}
 .md p{margin:0 0 6px}.md p:last-child,.md ul:last-child,.md ol:last-child{margin-bottom:0}
 .md .fv{font-size:12px;color:var(--mute);margin-bottom:5px}
 .md h5{margin:8px 0 3px;font:700 13px/1.3 Archivo,sans-serif;color:var(--red)}
@@ -273,6 +287,13 @@ html{scrollbar-color:var(--red) transparent}
         </form>
       </div>
     </section>
+    <section id="prosec">
+      <h2>Prospects <small id="prosct"></small></h2>
+      <div id="pains" role="tablist" aria-label="Pain points"></div>
+      <div id="painbar" hidden><p id="angle"></p><div class="bar"><button id="pfind" class="btn" type="button">Find emails &amp; phones</button><button id="pcamp" class="btn pri" type="button">Build campaign</button></div><p id="pnote" class="meta"></p></div>
+      <ul id="plist"><li class="empty">Loading…</li></ul>
+      <button id="pmore" class="btn ghost" type="button" hidden>Show all</button>
+    </section>
   </section>
 
   <aside>
@@ -383,6 +404,33 @@ function renderFeed(){
 }
 function sendLabel(){$('sendbtn').textContent='Send to team'}
 $('to').addEventListener('change',sendLabel);
+// ---------- Prospects (our own Apollo: Mac mini database, pain-tagged, synced here) ----------
+let pain='all',pAll=false;
+function renderProspects(){
+  const K=(window.__hqApi&&window.__hqApi.kb)?window.__hqApi.kb():{prospects:[],pains:[]};
+  const P=K.prospects||[],PA=K.pains||[];
+  const ready=P.filter(p=>p.ready).length;
+  $('prosct').textContent=P.length?`${P.length} · ${ready} ready to email`:'';
+  $('pains').innerHTML=[`<button type="button" role="tab" data-p="all" aria-selected="${pain==='all'}">All<b>${P.length}</b></button>`,...PA.map(x=>{const n=P.filter(p=>(p.pains||[]).includes(x.id)).length;return n?`<button type="button" role="tab" data-p="${esc(x.id)}" aria-selected="${pain===x.id}">${esc(x.label)}<b>${n}</b></button>`:''})].join('');
+  const cur=PA.find(x=>x.id===pain);
+  $('painbar').hidden=!cur;
+  if(cur){const list=P.filter(p=>(p.pains||[]).includes(cur.id));const r=list.filter(p=>p.ready).length;
+    $('angle').textContent=cur.angle;$('pnote').textContent=`${list.length} prospects · ${r} with a usable owner email · ${list.length-r} need emails`;}
+  const LBL=Object.fromEntries(PA.map(x=>[x.id,x.label]));
+  const rows=(pain==='all'?P:P.filter(p=>(p.pains||[]).includes(pain))).slice().sort((a,b)=>String(a.tier||'C').localeCompare(String(b.tier||'C'))||(b.score||0)-(a.score||0));
+  $('plist').innerHTML=rows.length?rows.slice(0,pAll?999:12).map(p=>`<li><span class="pc">${esc(p.company)}</span>
+    <span class="pk"><span class="ck${p.ready?' ok':''}" title="${esc(p.owner_email||p.company_email||'No email yet')}">${p.ready?'✉ Owner':p.company_email?'✉ Office':'✉ —'}</span><span class="ck${p.phone?' ok':''}" title="${esc(p.phone||'No phone yet')}">${p.phone?'☎':'☎ —'}</span></span>
+    <span class="pm">${esc([p.owner&&p.owner.split('(')[0].trim(),p.area,p.tier&&('Tier '+p.tier),p.status!=='new'&&p.status].filter(Boolean).join(' · '))}</span>
+    <span class="pt">${(p.pains||[]).map(id=>`<span>${esc(LBL[id]||id)}</span>`).join('')}</span></li>`).join(''):`<li class="empty">No prospects yet. Ask Lead finder to find some.</li>`;
+  $('pmore').hidden=pAll||rows.length<=12;
+}
+$('pains').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;pain=b.dataset.p;pAll=false;renderProspects()});
+$('pmore').addEventListener('click',()=>{pAll=true;renderProspects()});
+async function askOnMac(to,body,btn){btn.disabled=true;try{if(!window.__hqSend)return;await window.__hqSend(to,body,[],true,$('pnote'));openChat(to)}finally{btn.disabled=false}}
+$('pfind').addEventListener('click',e=>{const x=(window.__hqApi.kb().pains||[]).find(p=>p.id===pain);if(!x)return;
+  askOnMac('leads',`Find owner emails and business phones for every prospect tagged "${x.label}" (bin/prospects list --pain ${x.id}) that doesn't have them yet. Use your contact-finding steps, published contacts only, no guessing. Save with bin/prospects add, then bin/prospects sync. Reply with a short table.`,e.currentTarget)});
+$('pcamp').addEventListener('click',e=>{const x=(window.__hqApi.kb().pains||[]).find(p=>p.id===pain);if(!x)return;
+  askOnMac('cro',`Build the "${x.campaign}" EVA campaign. Run bin/prospects plan ${x.id}. Write email 1 plus one follow-up for opened and one for not opened, each under 100 words, built on this pain: ${x.angle} Real hook per company from its signals, one ask (15-minute call), signed Dave, link https://pipeline-co.in/. Load it paused with bin/eva push (list "Pipeline · ${x.label}"), mark those prospects queued with bin/prospects mark, sync, then queue it for my approval with bin/outbox eva. If no prospect has a usable owner email yet, say so and stop.`,e.currentTarget)});
 function openChat(id,uid){sel=id;try{localStorage.setItem('hq.chat',sel)}catch{}if(uid)openU.add(uid);renderTeam();renderFeed();
   const li=uid&&$('thread').querySelector(`[data-u="${CSS.escape(uid)}"]`);
   if(li){li.scrollIntoView({behavior:'smooth',block:'center'});li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash')}
@@ -482,13 +530,13 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
 
 (async()=>{
   const db=await window.claude?.use?.('db');
-  const api=await window.__hqReady;
+  const api=await window.__hqReady;window.__hqApi=api;
   if(!db){clearTimeout(timer);live(false,'Offline. Open this page signed in to claude.ai.');$('team').innerHTML='<p class="empty">Live data needs you signed in to claude.ai.</p>';$('engine').disabled=true;return}
   const ok=()=>{clearTimeout(timer);if(!busy)live(true,'Live')};
   const fail=()=>{clearTimeout(timer);live(false,'Connection lost. Updates will resume when it reconnects.')};
   let busy=false,synced=false;
   db.collection('team').onSnapshot(s=>{ok();team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();renderFeed()},fail);
-  db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();renderTeam();if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
+  db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();renderTeam();try{renderProspects()}catch(e){console.log(e)}if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
   db.collection('inbox').orderBy('ts','desc').limit(200).onSnapshot(s=>{
     inbox=s.docs.map(d=>({id:d.id,...d.data()}));renderFeed()},()=>{});
 
@@ -553,6 +601,7 @@ What you can't do from here: send emails or WhatsApp, load or start EVA, or edit
     await sendMsg(to,body,mac);
     note.textContent=unread.length?`They can see the name of ${unread.join(', ')} but can't read inside it. Save it as PDF if they need the contents.`:'';
   }
+  window.__hqSend=sendWithFiles;
   const sendErr=err=>String(err?.message||'').includes('15 MB')?err.message+'. Attach a smaller file.':'Could not send. Check you are signed in and try again.';
   // Floating button: whole team only.
   $('send').addEventListener('submit',async e=>{e.preventDefault();const body=$('body').value.trim(),fl=[...$('filein').files];if(!body&&!fl.length)return;
@@ -713,6 +762,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797950844"></script>
+<script type="module" src="assets/hq.js?v=1797951665"></script>
 </body>
 </html>
