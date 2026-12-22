@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797804211">
+<meta name="hq-build" content="1797949402">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -116,8 +116,17 @@ h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
 #thread .them .mono{width:30px;height:30px;font-size:14px}
 #thread .bub{background:color-mix(in srgb,var(--ink) 8%,transparent);border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);padding:9px 12px 7px;border-radius:16px 16px 16px 4px;cursor:pointer}
 #thread .bub h4{margin:2px 0 4px;font:700 15px/1.3 Archivo,sans-serif;font-stretch:105%}
-#thread .bub .body{white-space:pre-wrap;margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
-#thread .open .bub .body{display:block;-webkit-line-clamp:unset}
+#thread .bub .md{white-space:normal;margin:0;max-height:13.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent)}
+#thread .open .bub .md{max-height:none;-webkit-mask-image:none;mask-image:none}
+.md p{margin:0 0 6px}.md p:last-child,.md ul:last-child,.md ol:last-child{margin-bottom:0}
+.md .fv{font-size:12px;color:var(--mute);margin-bottom:5px}
+.md h5{margin:8px 0 3px;font:700 13px/1.3 Archivo,sans-serif;color:var(--red)}
+.md ul,.md ol{margin:0 0 6px;padding-left:18px}.md li{margin:2px 0}.md li::marker{color:var(--red)}
+.md strong{font-weight:700;color:var(--ink)}
+.md .tw{overflow-x:auto;margin:4px 0 8px}
+.md table{border-collapse:collapse;font-size:13px;width:100%}
+.md th{text-align:left;font:700 12px Archivo,sans-serif;color:var(--mute);border-bottom:1px solid color-mix(in srgb,var(--ink) 25%,transparent);padding:4px 10px 4px 0}
+.md td{border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent);padding:5px 10px 5px 0;vertical-align:top}
 #thread .bub .meta{font-size:12px;color:var(--mute);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
 #thread .bub .who{font:700 12px Archivo,sans-serif;color:var(--red)}
 #thread .bub a{color:var(--red)}
@@ -298,6 +307,24 @@ const ago=ts=>{if(!ts)return 'no updates yet';const m=Math.round((Date.now()-ts)
 const when=ts=>new Date(ts).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
 const kinds={update:'Update',decision:'Needs your decision',lead:'Leads',research:'Research',meeting:'Board meeting'};
 const linkify=s=>esc(s).replace(/https:\/\/[^\s<]+/g,u=>'<a href="'+u+'" target="_blank" rel="noopener">'+u+'</a>');
+// Small, safe markdown: escape first, then bold, bullets, headings, tables.
+const inl=t=>linkify(t).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,]|$)/g,'$1<em>$2</em>');
+function md(src){
+  const L=String(src||'').replace(/\r/g,'').split('\n');let o='',i=0;
+  const cells=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+  while(i<L.length){
+    const l=L[i],t=l.trim();
+    if(!t){i++;continue}
+    if(/^\|.*\|$/.test(t)&&i+1<L.length&&/^\|?[\s:|-]+\|?$/.test(L[i+1].trim())&&L[i+1].includes('-')){
+      const h=cells(t);i+=2;let rows='';
+      while(i<L.length&&/^\|.*\|$/.test(L[i].trim())){rows+='<tr>'+cells(L[i]).map(c=>'<td>'+inl(c)+'</td>').join('')+'</tr>';i++}
+      o+='<div class="tw"><table><thead><tr>'+h.map(c=>'<th>'+inl(c)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';continue}
+    if(/^[-•*]\s+/.test(t)){let li='';while(i<L.length&&/^[-•*]\s+/.test(L[i].trim())){li+='<li>'+inl(L[i].trim().replace(/^[-•*]\s+/,''))+'</li>';i++}o+='<ul>'+li+'</ul>';continue}
+    if(/^\d+[.)]\s+/.test(t)){let li='';while(i<L.length&&/^\d+[.)]\s+/.test(L[i].trim())){li+='<li>'+inl(L[i].trim().replace(/^\d+[.)]\s+/,''))+'</li>';i++}o+='<ol>'+li+'</ol>';continue}
+    if(/^#{1,4}\s+/.test(t)){o+='<h5>'+inl(t.replace(/^#+\s+/,''))+'</h5>';i++;continue}
+    if(/^fable:/i.test(t)){o+='<p class="fv">'+inl(t)+'</p>';i++;continue}
+    o+='<p>'+inl(t)+'</p>';i++}
+  return o}
 let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];
 
 // Unread: an agent posted since you last had their chat open. First visit counts everything as read.
@@ -330,7 +357,7 @@ function renderFeed(){
     const time=new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
     if(m)return sep+`<li class="msg me"><p class="body">${linkify(m.body)}</p><div class="meta">${m.to==='all'?'To the whole team · ':''}${time}${m.mac?' · Mac mini':''} · ${m.read?'Answered':'Waiting'}</div></li>`;
     const a=agent(u.agent),tag=u.needsDave&&u.done?'Decided':u.kind!=='update'?kinds[u.kind]:'';
-    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub"><h4>${esc(u.title)}</h4><p class="body">${linkify(u.body)}</p>${(u.body||'').length>260||(u.body||'').split('\n').length>6?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
+    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub"><h4>${esc(u.title)}</h4><div class="body md">${md(u.body)}</div>${(u.body||'').length>420||(u.body||'').split('\n').length>9?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
   }).join(''):`<li class="empty">${sel?'No messages with '+esc(agent(sel).name)+' yet. Say hello below.':'No updates yet.'}</li>`;
   if(stick)box.scrollTop=box.scrollHeight;
   requestAnimationFrame(()=>typeof fabCheck==='function'&&fabCheck());
@@ -583,7 +610,7 @@ TASK: ${unread.length?'Answer each of Dave\'s messages as the right agent(s), do
 Numbers must show their inputs, each marked known (with source) or assumed. Never invent clients, results or prices. Drafts are for Dave to send.
 
 Reply with JSON only, no prose, in exactly this shape:
-{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; a question if needsDave","body":"Fable verdict line, then 3-5 short bullet points starting with - , about 60 words total; Dave hates long text","needsDave":false}],
+{"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; a question if needsDave","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids you answered"],"resolved":["ids of waiting items now settled"]}
 At most 6 updates.`;
@@ -672,6 +699,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797804211"></script>
+<script type="module" src="assets/hq.js?v=1797949402"></script>
 </body>
 </html>
