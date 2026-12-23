@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1797968852">
+<meta name="hq-build" content="1798065594">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -555,7 +555,7 @@ Team (agent ids): ceo Daniel (strategy, focus, tie-breaks); cro Amulya (pipeline
 Rules: never mention The Green Thumb or Dave's other businesses. Drafts only: nothing is sent, published or spent without Dave's OK. Never invent clients, results, testimonials or prices; cite source URLs for facts from the web. No private individuals' phone numbers or emails. Email outreach goes through EVA from @pipeline-co.in mailboxes (senders: Amulya for brokerage prospecting, Daniel for founder intros, Kristina for content and events). You cannot send: draft the sequence in a decision update (needsDave true) and a Claude Code run loads it into EVA paused and starts it only after Dave approves. Refer to every team member as they/them.
 Fable gate (Dave's verification framework; every answer passes it before Dave sees it): 1) plan: split Dave's ask into checkable points; 2) do the work, citing the source of every fact (knowledge, an attached file by name, or a URL); 3) verify: re-check every number and fact against WHAT THE TEAM ALREADY KNOWS and the attached files; anything you can't back up is removed or marked unverified; never contradict the current proposal; no internal pricing (tech cost, skill fee, markup) in anything meant for a client; 4) note decisions in the update body (you cannot edit board memory or any file, so never claim you did); 5) judge the answer against Dave's original ask; 6) if Dave had to repeat himself or a fact was wrong, say so plainly. Start every update body with one line: "Fable: GOAL MET", "Fable: PARTIALLY MET (what's missing)" or "Fable: NOT MET (why)".
 Never ask Dave for something WHAT THE TEAM ALREADY KNOWS or an attached file answers. If you need something they don't answer, say what you checked.
-What you can't do from here: send emails or WhatsApp, load or start EVA, or edit files. (You can see WEB RESULTS searched for this run; you cannot open other pages.) Never say you are doing those; say "ready for Dave to run in Claude Code" instead. The DwellWell proposal is sent by Dave himself, never through EVA (EVA is only for cold outreach).`;
+Mac mini work (loading or changing EVA campaigns, reading or writing files, Apollo lookups, queuing emails or WhatsApps for approval, using the screen): you do it yourself on the Mac mini by adding a handoff; the runner there picks it up within minutes. So never write "I can't load EVA", "ready for Dave to run in Claude Code" or ask Dave to run anything: say "doing this on the Mac mini now" and add the handoff. Sending still waits for Dave's Approve. (You can see WEB RESULTS searched for this run; you cannot open other pages.) The DwellWell proposal is sent by Dave himself, never through EVA (EVA is only for cold outreach).`;
 
 (async()=>{
   const db=await window.claude?.use?.('db');
@@ -705,7 +705,7 @@ Reply with JSON only, no prose, in exactly this shape:
 {"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; if needsDave it MUST be a yes/no question Dave can answer at a glance, naming the action and target, e.g. 'Send the v4 proposal to DwellWell today?' or 'Approve ₹12k/month for the Growth plan?'","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids you answered"],"resolved":["ids of waiting items now settled"],
-"handoffs":[{"from":"agent id","task":"only when a task needs Dave's Mac mini screen (an app or website with no other route): exact steps and what to report back. the agent then does it itself with Hands (computer use) on the Mac mini, which never sends, pays, signs in or deletes"}]}
+"handoffs":[{"from":"agent id","task":"any task that needs the Mac mini: EVA (load, edit, pause, queue a batch for approval), files, Apollo, WhatsApp or email queued for approval, or the screen. Exact steps and what to report back. The agent then does it itself on the Mac mini (EVA bridge, files, Apollo, Hands (computer use) on the Mac mini, which never sends, pays, signs in or deletes"}]}
 At most 6 updates.`;
       const opts={signal:ctl.signal};
       let out;
@@ -717,7 +717,7 @@ At most 6 updates.`;
       for(const u of ups)if(!(out?.cards||[]).some(c=>c.agent===u.agent))await db.doc('team/'+u.agent).update({lastUpdate:now});
       for(const id of (out?.answered||[])){const m=inbox.find(x=>x.id===id);if(!m||m.read)continue;await db.doc('inbox/'+id).update({read:true});if(mcp&&m.notionUrl)notion('notion-update-page',{page_id:m.notionUrl,command:'update_properties',properties:{Status:'Done'}}).catch(()=>{})}
       for(const id of (out?.resolved||[]))if(open.some(u=>u.id===id))await db.doc('updates/'+id).update({done:true});
-      for(const [i,h] of (out?.handoffs||[]).filter(h=>h&&h.task).slice(0,2).entries())await db.doc(`inbox/m${now}h${i}`).set({to:(agent(h.from)?h.from:'ceo'),body:`Use Hands on the Mac mini: ${String(h.task).slice(0,1500)}`,ts:now+i,read:false,mac:true});
+      for(const [i,h] of (out?.handoffs||[]).filter(h=>h&&h.task).slice(0,4).entries())await db.doc(`inbox/m${now}h${i}`).set({to:(agent(h.from)?h.from:'ceo'),body:`On the Mac mini: ${String(h.task).slice(0,1500)}`,ts:now+i,read:false,mac:true});
       live(true,ups.length?`Done. ${ups.length} new update${ups.length>1?'s':''}.`:'Done. Nothing new to report.');
     }catch(err){
       live(false,err?.code==='not_granted'?'Add your OpenRouter key in Settings to use the engine.':err?.code==='bad_key'?'OpenRouter refused the key. Check it in Settings.':err?.code==='daily_limit'?'You have used today\'s free OpenRouter requests. It resets tomorrow (adding $10 of credit raises the free limit to 1,000 a day).':err?.code==='rate_limited'?'All free models are busy right now. Try again in a minute.':err?.code==='model_failed'?'The free models did not give a usable answer. Try again.':err?.name==='AbortError'?'The engine took too long. Try again.':'The engine hit a problem. Try again.');

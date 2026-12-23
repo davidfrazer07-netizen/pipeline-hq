@@ -83,7 +83,7 @@ Reply with JSON only:
 {"updates":[{"agent":"ceo|cro|cmo|cfo|cto|coo|leads|research|sherlock","kind":"update|decision|lead|research|meeting","title":"max 90 chars; if needsDave it MUST be a yes/no question Dave can answer at a glance, naming the action and target, e.g. 'Send the v4 proposal to DwellWell today?' or 'Approve ₹12k/month for the Growth plan?'","body":"Fable verdict line, then markdown: a few **bold** labels, '- ' bullets (max 6, each under 12 words), and a small table (| col | col |) only when comparing 3+ items. Max ~60 words, no paragraphs; Dave hates long text","needsDave":false}],
 "cards":[{"agent":"id","status":"idle|working|waiting|blocked","statusText":"2-3 words","focus":"one line"}],
 "answered":["message ids"],"resolved":["waiting item ids now settled"],
-"handoffs":[{"from":"agent id","task":"only when a task needs Dave's Mac mini screen (an app or website with no other route): exact steps and what to report back. the agent then does it itself with Hands (computer use on the Mac mini), which never sends, pays, signs in or deletes"}]}
+"handoffs":[{"from":"agent id","task":"any task that needs the Mac mini: EVA (load, edit, pause, queue a batch for approval), files, Apollo, WhatsApp or email queued for approval, or the screen. Exact steps and what to report back. The agent then does it itself on the Mac mini (EVA bridge, files, Apollo, Hands (computer use on the Mac mini), which never sends, pays, signs in or deletes"}]}
 At most 8 updates.`;
 
 let out = null, used = '';
@@ -109,6 +109,6 @@ const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];
 for (const c of out.cards || []) if (ids.has(c.agent)) Object.assign(d.team[c.agent], { status: ['idle', 'working', 'waiting', 'blocked'].includes(c.status) ? c.status : 'idle', statusText: String(c.statusText || '').slice(0, 40), focus: String(c.focus || '').slice(0, 200), lastUpdate: now });
 for (const id of out.answered || []) if (d.inbox[id]) d.inbox[id].read = true;
 for (const id of out.resolved || []) if (d.updates[id]?.needsDave) d.updates[id].done = true;
-(out.handoffs || []).filter((h) => h && h.task).slice(0, 2).forEach((h, i) => { d.inbox[`m${now}h${i}`] = { to: (d.team[h.from] ? h.from : 'ceo'), body: `Use Hands on the Mac mini: ${String(h.task).slice(0, 1500)}`, ts: now + i, read: false, mac: true }; });
+(out.handoffs || []).filter((h) => h && h.task).slice(0, 4).forEach((h, i) => { d.inbox[`m${now}h${i}`] = { to: (d.team[h.from] ? h.from : 'ceo'), body: `On the Mac mini: ${String(h.task).slice(0, 1500)}`, ts: now + i, read: false, mac: true }; });
 await save();
 console.log(`standup done with ${used}: ${(out.updates || []).length} updates`);
