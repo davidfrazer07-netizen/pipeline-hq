@@ -1,0 +1,25 @@
+name: Notify Dave of new agent updates
+on:
+  push:
+    branches: [main]
+    paths: ['data/hq.enc.json']
+concurrency:
+  group: hq-notify
+  cancel-in-progress: false
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save --no-audit --no-fund web-push@3
+      - name: Send push
+        env:
+          HQ_PASSPHRASE: ${{ secrets.HQ_PASSPHRASE }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: node engine/notify.mjs "${{ github.event.before }}"

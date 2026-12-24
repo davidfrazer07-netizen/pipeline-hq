@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1798065594">
+<meta name="hq-build" content="1798075113">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -276,7 +276,7 @@ html{scrollbar-color:var(--red) transparent}
 </form>
 <header><div class="wrap">
   <div><h1>Pipeline <b>&amp;</b> Co. HQ</h1><p>Your CXO team and specialist agents, live.</p></div>
-  <div class="eng"><button id="engine" class="btn pri big" type="button">Start engine</button><button id="install" class="btn ghost" type="button" hidden>Install desktop widget</button><div id="live" class="off"><i></i><span>Connecting…</span></div><button id="settings" type="button">Settings</button></div>
+  <div class="eng"><button id="engine" class="btn pri big" type="button">Start engine</button><button id="install" class="btn ghost" type="button" hidden>Install desktop widget</button><button id="notif" class="btn ghost" type="button" hidden>Turn on notifications</button><div id="live" class="off"><i></i><span>Connecting…</span></div><button id="settings" type="button">Settings</button></div>
 </div>
 </header>
 
@@ -564,6 +564,23 @@ Mac mini work (loading or changing EVA campaigns, reading or writing files, Apol
   const ok=()=>{clearTimeout(timer);if(!busy)live(true,'Live')};
   const fail=()=>{clearTimeout(timer);live(false,'Connection lost. Updates will resume when it reconnects.')};
   let busy=false,synced=false;
+  {const qs=new URLSearchParams(location.search),c=qs.get('chat');if(c){history.replaceState(null,'',location.pathname);setTimeout(()=>openChat(c,qs.get('u')||undefined),1500)}}
+  (async()=>{ // push notifications: one per agent update, with the Pipeline & Co. icon
+    const VAPID='BCRmsNxifI9a-g1Wr0JCvAmbm1r1SGe02bkxPyhne4xnyzyDNRYYivFd7NW34FoiEepkR2yw_yc6r1UoYqsvCKg',nb=$('notif');
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){if(/iPhone|iPad/.test(navigator.userAgent)){nb.hidden=false;nb.disabled=true;nb.textContent='Add to Home Screen for notifications'}return}
+    const b64u=x=>{x=x.replace(/-/g,'+').replace(/_/g,'/');x+='='.repeat((4-x.length%4)%4);return Uint8Array.from(atob(x),c=>c.charCodeAt(0))};
+    const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+    const save=async sub=>{const j=sub.toJSON();if(localStorage.getItem('hq.push')===j.endpoint)return;
+      const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(j.endpoint)))].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('');
+      await db.doc('pushSubs/d'+h).set({endpoint:j.endpoint,keys:j.keys,device:navigator.userAgent.slice(0,90),ts:Date.now()});localStorage.setItem('hq.push',j.endpoint)};
+    const show=async()=>{const sub=await reg.pushManager.getSubscription(),on=!!sub&&Notification.permission==='granted';nb.hidden=false;nb.dataset.on=on?'1':'';nb.textContent=Notification.permission==='denied'?'Notifications blocked':on?'Notifications on':'Turn on notifications';if(on)save(sub).catch(()=>{})};
+    nb.onclick=async()=>{
+      if(nb.dataset.on){reg.showNotification('Pipeline HQ',{body:'Test: notifications are working.',icon:'assets/icon.png',badge:'assets/badge.png'});return}
+      if(await Notification.requestPermission()!=='granted'){show();return}
+      const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID)});
+      await save(sub);reg.showNotification('Pipeline HQ',{body:"Notifications are on. You'll get one each time an agent finishes a task.",icon:'assets/icon.png',badge:'assets/badge.png'});show()};
+    show();
+  })().catch(e=>console.log('[HQ] push',e));
   db.collection('team').onSnapshot(s=>{ok();team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();renderFeed()},fail);
   db.collection('updates').orderBy('ts','desc').limit(200).onSnapshot(s=>{ok();updates=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.ts-a.ts);renderFeed();renderTeam();try{renderProspects()}catch(e){console.log(e)}if(!synced&&!s.metadata?.fromCache){synced=true;sync()}},fail);
   db.collection('inbox').orderBy('ts','desc').limit(200).onSnapshot(s=>{

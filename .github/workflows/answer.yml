@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
+      - name: Mark start
+        run: echo "HQ_START=$(git rev-parse HEAD)" >> $GITHUB_ENV
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -30,3 +32,11 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -m "HQ: engine answers [skip ci]"
           for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin main && break; sleep 3; done
+      - name: Notify Dave
+        if: always()
+        env:
+          HQ_PASSPHRASE: ${{ secrets.HQ_PASSPHRASE }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          npm i --no-save --no-audit --no-fund web-push@3
+          node engine/notify.mjs "$HQ_START" || true
