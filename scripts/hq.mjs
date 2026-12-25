@@ -49,6 +49,24 @@ async function change(message, mutate) {
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'inbox') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out(Object.entries(d.inbox).filter(([, m]) => !m.read).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.ts - b.ts)); }
 else if (cmd === 'show') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out({ team: d.team, needsDave: Object.entries(d.updates).filter(([, u]) => u.needsDave && !u.done).map(([id, u]) => ({ id, agent: u.agent, title: u.title })) }); }
+else if (cmd === 'dump') {
+  // Everything the lite (no-JS) HQ needs, without file contents. Usage: dump
+  if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load();
+  out({ team: d.team || {}, updates: d.updates || {}, inbox: d.inbox || {}, prospects: d.prospects || {} });
+}
+else if (cmd === 'decide') {
+  // Approve or reject a "needs Dave" item, the same way the dashboard buttons do. Usage: decide <updateId> approved|rejected ["note"]
+  const [id, act, note = ''] = args;
+  if (!['approved', 'rejected'].includes(act)) throw new Error('usage: decide <updateId> approved|rejected ["note"]');
+  out(await change(`HQ: ${act} ${id}`, (d) => {
+    const u = d.updates[id]; if (!u) throw new Error('No such item');
+    const verb = act === 'approved' ? 'APPROVED' : 'REJECTED', ts = Date.now();
+    d.inbox['m' + ts] = { to: AGENTS.includes(u.agent) ? u.agent : 'ceo', ts, read: false,
+      body: `Dave's decision: ${verb} "${u.title}".${note ? " Dave's note: " + note : ''} ${act === 'approved' ? 'Go ahead and do it; post the result.' : 'Do not proceed. Suggest an alternative if useful.'} Note the decision in your update.` };
+    Object.assign(u, { done: true, decision: act, decisionNote: note, decidedAt: ts });
+    return { id, decision: act };
+  }));
+}
 else if (cmd === 'knowledge') {
   const src = args[0] || `${process.env.HOME}/Projects/pipeline-cxo/KNOWLEDGE.md`;
   const text = await readFile(src, 'utf8');
