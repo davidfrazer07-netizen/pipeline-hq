@@ -4,7 +4,7 @@ import { research } from './web.js?v=1797799564';
 // This module gives the dashboard the same small API it had on claude.ai:
 //   db.collection(name).orderBy().limit().onSnapshot(cb)   db.doc('col/id').set(obj) / .update(obj)
 //   sample.json(prompt)  → OpenRouter (free models first), key kept only in this browser
-import { encryptJSON, decryptJSON } from './crypto.js?v=1797721097';
+import { encryptJSON, decryptJSON } from './crypto.js?v=1798310935';
 
 const OWNER = 'davidfrazer07-netizen', REPO = 'pipeline-hq', PATH = 'data/hq.enc.json';
 const BASE = `https://api.github.com/repos/${OWNER}/${REPO}/contents/`;
@@ -40,12 +40,23 @@ async function fetchData(force) {
   if (res.status === 404) { data = { team: {}, updates: {}, inbox: {} }; sha = null; return true; }
   if (!res.ok) throw new Error(`GitHub: ${res.status}`);
   const j = await res.json();
-  const box = JSON.parse(b64ToText(j.content));
+  // Over 1 MB GitHub leaves the content out of this answer: ask for the raw file instead.
+  const text = j.content ? b64ToText(j.content) : await (await gh('GET', null, { Accept: 'application/vnd.github.raw' })).text();
+  const box = JSON.parse(text);
   try { data = await decryptJSON(box, conn().passphrase); }
   catch { throw Object.assign(new Error('Wrong passphrase'), { code: 'pass' }); }
   data.team ||= {}; data.updates ||= {}; data.inbox ||= {};
-  sha = j.sha; etag = res.headers.get('ETag');
+  sha = j.sha; etag = res.headers.get('ETag'); keep(text);
   return true;
+}
+
+// Last copy, still encrypted, kept on this device so the dashboard opens at once.
+const LS_BOX = 'hq.box';
+function keep(text) { try { localStorage.setItem(LS_BOX, text); } catch { try { localStorage.removeItem(LS_BOX); } catch { /* */ } } }
+async function fromDevice() {
+  try { const t = localStorage.getItem(LS_BOX); if (!t) return false;
+    const d = await decryptJSON(JSON.parse(t), conn().passphrase); if (!d.team) return false;
+    d.updates ||= {}; d.inbox ||= {}; data = d; return true; } catch { return false; }
 }
 
 function emit() { for (const l of listeners) l(); }
@@ -58,7 +69,7 @@ function queue(mutate) {
     // apply locally right away so the page responds instantly
     try { mutate(data); emit(); } catch { /* re-applied on flush */ }
     clearTimeout(flushTimer);
-    flushTimer = setTimeout(flush, 700);
+    flushTimer = setTimeout(flush, 250);
   });
 }
 async function flush() {
@@ -72,10 +83,11 @@ async function flush() {
         for (const b of batch) { try { b.mutate(data); b.err = null; } catch (e) { b.err = e; } }
         trim();
         const box = await encryptJSON(data, conn().passphrase);
-        const res = await gh('PUT', { message: 'HQ: update', content: textToB64(JSON.stringify(box) + '\n'), sha: sha || undefined, branch: 'main' });
+        const text = JSON.stringify(box) + '\n';
+        const res = await gh('PUT', { message: 'HQ: update', content: textToB64(text), sha: sha || undefined, branch: 'main' });
         if (res.status === 409 || res.status === 422) continue;
         if (!res.ok) throw new Error(`GitHub save failed (${res.status})`);
-        const j = await res.json(); sha = j.content.sha; etag = null;
+        const j = await res.json(); sha = j.content.sha; etag = null; keep(text);
         batch.forEach((b) => (b.err ? b.reject(b.err) : b.resolve())); emit(); return;
       } catch (e) { if (attempt === 4) { batch.forEach((b) => b.reject(e)); await fetchData(true).catch(() => {}); emit(); return; } }
     }
@@ -232,7 +244,7 @@ function showLogin(msg) {
 }
 $('settings').addEventListener('click', () => showLogin(''));
 $('lg-cancel').addEventListener('click', () => { if (conn()?.token) $('login').hidden = true; });
-$('lg-out').addEventListener('click', () => { try { localStorage.removeItem(LS); } catch { /* */ } location.reload(); });
+$('lg-out').addEventListener('click', () => { try { localStorage.removeItem(LS); localStorage.removeItem(LS_BOX); } catch { /* */ } location.reload(); });
 $('login').addEventListener('submit', async (e) => {
   e.preventDefault();
   const was = conn();
@@ -263,16 +275,23 @@ async function start() {
   started = true;
   window.__hqResolve({ db, sample, files, kb });
   const tick = async () => {
-    if (document.hidden) return;
+    if (document.hidden || flushing || pending.length) return;   // never let a refresh undo what Dave just tapped
     try { if (await fetchData(false)) emit(); document.body.classList.remove('stale'); }
     catch (e) { if (e.code === 'auth' || e.code === 'pass') showLogin(e.message); document.body.classList.add('stale'); }
   };
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   setInterval(tick, POLL_MS);
   document.addEventListener('visibilitychange', tick);
 }
 
 (async () => {
   if (!conn()?.token) return showLogin('');
+  if (await fromDevice()) {
+    start();
+    try { if (!flushing && !pending.length && await fetchData(true)) emit(); }
+    catch (e) { if (e.code === 'auth' || e.code === 'pass') showLogin(e.message); document.body.classList.add('stale'); }
+    return;
+  }
   try { await fetchData(true); start(); }
   catch (e) { showLogin(e.message); }
 })();

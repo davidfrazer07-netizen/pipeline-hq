@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1798240555">
+<meta name="hq-build" content="1798310935">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -624,8 +624,9 @@ Mac mini work (loading or changing EVA campaigns, reading or writing files, Apol
     try{
       if(act==='done'){await db.doc('updates/'+id).update({done:true});return}
       const verb=act==='approved'?'APPROVED':'REJECTED';
-      await sendMsg(u.agent,`Dave's decision: ${verb} "${u.title}".${note?' Dave\'s note: '+note:''} ${act==='approved'?'Go ahead and do it; post the result.':'Do not proceed. Suggest an alternative if useful.'} Note the decision in your update.`);
-      await db.doc('updates/'+id).update({done:true,decision:act,decisionNote:note,decidedAt:Date.now()});
+      // Optimistic: both changes show at once and are saved together; if saving fails, the item comes back.
+      const sent=sendMsg(u.agent,`Dave's decision: ${verb} "${u.title}".${note?' Dave\'s note: '+note:''} ${act==='approved'?'Go ahead and do it; post the result.':'Do not proceed. Suggest an alternative if useful.'} Note the decision in your update.`);
+      await Promise.all([sent,db.doc('updates/'+id).update({done:true,decision:act,decisionNote:note,decidedAt:Date.now()})]);
       $('engine').click();
     }catch(err){li.querySelectorAll('button,textarea').forEach(x=>x.disabled=false);b.textContent='Could not save, try again'}
   });
@@ -660,9 +661,10 @@ Mac mini work (loading or changing EVA campaigns, reading or writing files, Apol
   // Chat box: message the person whose chat is open.
   $('csend').addEventListener('submit',async e=>{e.preventDefault();if(!sel)return;const body=$('cbody').value.trim(),fl=[...$('cfile').files];if(!body&&!fl.length)return;
     const btn=$('cbtn');btn.disabled=true;const mac=$('cmac').checked||MACONLY.has(sel);
-    try{await sendWithFiles(sel,body,fl,mac,$('cnote'));$('cbody').value='';$('cbody').style.height='';$('cfile').value='';$('cpicked').textContent='';$('cmac').checked=MACONLY.has(sel);
+    if(!fl.length){$('cbody').value='';$('cnote').textContent=''}
+    try{await sendWithFiles(sel,body,fl,mac,$('cnote'));if(fl.length)$('cbody').value='';$('cbody').style.height='';$('cfile').value='';$('cpicked').textContent='';$('cmac').checked=MACONLY.has(sel);
       if(mac)$('cnote').textContent=($('cnote').textContent+' Your Mac mini picks it up within 2 minutes.').trim();else $('engine').click()}
-    catch(err){$('cnote').textContent=sendErr(err)}
+    catch(err){if(!$('cbody').value)$('cbody').value=body;$('cnote').textContent=sendErr(err)}
     btn.disabled=false});
   $('cbody').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();$('csend').requestSubmit()}});
 
@@ -810,6 +812,6 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=1797968852"></script>
+<script type="module" src="assets/hq.js?v=1798310935"></script>
 </body>
 </html>

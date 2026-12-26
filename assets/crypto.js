@@ -1,5 +1,5 @@
 // AES-256-GCM with a PBKDF2 key. Shared by the dashboard (browser) and the engine (Node 20+).
-// Format on disk: { v, kdf, iter, salt, iv, ct } with base64 fields.
+// Format on disk: { v, kdf, iter, salt, iv, ct } with base64 fields. z:"gzip" = compressed before encrypting (27 Dec 2026).
 
 const ITERATIONS = 310000;
 const enc = new TextEncoder();
@@ -21,6 +21,8 @@ function fromB64(b64) {
   return out;
 }
 
+const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+
 async function deriveKey(passphrase, salt, iter) {
   const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
@@ -37,8 +39,11 @@ export async function encryptJSON(data, passphrase) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(passphrase, salt, ITERATIONS);
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(data))));
-  return { v: 1, kdf: 'PBKDF2-SHA256', iter: ITERATIONS, salt: toB64(salt), iv: toB64(iv), ct: toB64(ct) };
+  let body = enc.encode(JSON.stringify(data)), z;
+  // Starts 30 minutes after release, so dashboards still open on the old code have reloaded and can read it.
+  if (Date.now() > 1798312855533 && typeof CompressionStream !== 'undefined') { body = await pipe(body, new CompressionStream('gzip')); z = 'gzip'; }
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, body));
+  return { v: 1, ...(z ? { z } : {}), kdf: 'PBKDF2-SHA256', iter: ITERATIONS, salt: toB64(salt), iv: toB64(iv), ct: toB64(ct) };
 }
 
 export async function decryptJSON(box, passphrase) {
@@ -50,6 +55,7 @@ export async function decryptJSON(box, passphrase) {
   } catch {
     throw new Error('Wrong passphrase');
   }
+  if (box.z === 'gzip') plain = await pipe(plain, new DecompressionStream('gzip'));
   return JSON.parse(dec.decode(plain));
 }
 
