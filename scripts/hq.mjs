@@ -13,7 +13,7 @@
 // Run: ELECTRON_RUN_AS_NODE=1 "/Applications/Visual Studio Code.app/Contents/MacOS/Code" ~/Projects/pipeline-hq/scripts/hq.mjs <cmd>
 // Passphrase: macOS Keychain item "eva-passphrase" (HQ uses the EVA passphrase). Never printed.
 import { readFile, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { encryptJSON, decryptJSON } from '../assets/crypto.js';
@@ -21,6 +21,22 @@ import { encryptJSON, decryptJSON } from '../assets/crypto.js';
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const FILE = `${REPO}data/hq.enc.json`;
 const git = (...a) => execFileSync('git', ['-C', REPO, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// One HQ command at a time on this Mac (27 Dec 2026). The runner, HQ Lite and Claude all use this folder; two git syncs at once
+// failed with "Cannot rebase onto multiple branches" and lost messages. Others wait here; a lock left by a crash expires.
+const LOCK = `${REPO}.git/hq-command.lock`;
+{
+  const t0 = Date.now(); let mine = false;
+  while (!mine) {
+    try { mkdirSync(LOCK); mine = true; }
+    catch (e) {
+      if (e.code !== 'EEXIST') break;   // no .git folder here: nothing to protect
+      try { if (Date.now() - statSync(LOCK).mtimeMs > 90000) { rmdirSync(LOCK); continue; } } catch { continue; }
+      if (Date.now() - t0 > 100000) { console.error('Error: HQ is busy, try again'); process.exit(1); }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120 + Math.random() * 180);
+    }
+  }
+  if (mine) { process.on('exit', () => { try { rmdirSync(LOCK); } catch { /* gone */ } }); for (const x of ['SIGINT', 'SIGTERM']) process.on(x, () => process.exit(1)); }
+}
 const out = (o) => console.log(JSON.stringify(o, null, 2));
 const die = (m) => { console.error('Error: ' + m); process.exit(1); };
 const PASS = process.env.HQ_PASSPHRASE || (() => {
