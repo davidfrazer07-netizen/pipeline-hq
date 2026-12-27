@@ -62,7 +62,25 @@ async function change(message, mutate) {
   die('Could not push after 4 tries');
 }
 
+// A daily job an agent proposes (28 Dec 2026). The card is written here from the job itself, so what Dave reads is exactly what gets installed.
+const JOB_NAME = /^[a-z][a-z0-9-]{2,23}$/;
+function jobCard(o) {
+  if (!JOB_NAME.test(o.name || '')) die('job name: 3-24 small letters, numbers or dashes');
+  if (['brief', 'learn', 'post'].includes(o.name)) die('brief, learn and post are built-in jobs; ask Dave in words to change them');
+  if (o.type === 'job-remove') return { title: `Stop the daily job "${o.name}"?`, body: `**Why:** ${String(o.why || '').slice(0, 300)}\n\nApprove stops it. Nothing else changes.` };
+  const h = Number(o.hour);
+  if (!Number.isInteger(h) || h < 6 || h > 21) die('job hour: a whole number from 6 to 21');
+  const text = String(o.prompt || '').trim();
+  if (text.length < 40 || text.length > 3000) die('job instructions: 40 to 3000 characters');
+  if (/\]\(|[\u0000-\u0008\u000b-\u001f\u200b-\u200f\u202a-\u202e\u2060-\u2069]/.test(text)) die('job instructions: plain text only, no hidden links or characters');
+  const at = h < 12 ? `${h}am` : h === 12 ? '12 noon' : `${h - 12}pm`;
+  return { title: `Run "${o.name}" every day at ${at}?`, body: `**Why:** ${String(o.why || '').slice(0, 300)}\n\n- Runs on the Mac mini every day at ${at}, up to 30 minutes.\n- Uses your Claude allowance (Sonnet).\n- Sending or posting still needs your OK each time.\n\n**Exact instructions that will be installed**\n\n${text}` };
+}
+const jobOf = (outbox) => { try { const o = JSON.parse(outbox); return ['job', 'job-remove'].includes(o.type) ? o : null; } catch { return null; } };
+
 const [cmd, ...args] = process.argv.slice(2);
+// Approvals are Dave's. Claude sessions (every agent) carry CLAUDECODE, so they can never approve, reject or rewrite HQ data.
+if (process.env.CLAUDECODE && ['decide', 'seed'].includes(cmd)) die(`"${cmd}" is for Dave only (dashboard buttons)`);
 if (cmd === 'inbox') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out(Object.entries(d.inbox).filter(([, m]) => !m.read).map(([id, m]) => ({ id, ...m })).sort((a, b) => a.ts - b.ts)); }
 else if (cmd === 'show') { if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main'); const d = await load(); out({ team: d.team, needsDave: Object.entries(d.updates).filter(([, u]) => u.needsDave && !u.done).map(([id, u]) => ({ id, agent: u.agent, title: u.title })) }); }
 else if (cmd === 'dump') {
@@ -78,7 +96,7 @@ else if (cmd === 'decide') {
     const u = d.updates[id]; if (!u) throw new Error('No such item');
     const verb = act === 'approved' ? 'APPROVED' : 'REJECTED', ts = Date.now();
     d.inbox['m' + ts] = { to: AGENTS.includes(u.agent) ? u.agent : 'ceo', ts, read: false,
-      body: `Dave's decision: ${verb} "${u.title}".${note ? " Dave's note: " + note : ''} ${act === 'approved' ? 'Go ahead and do it; post the result.' : 'Do not proceed. Suggest an alternative if useful.'} Note the decision in your update.` };
+      body: `Dave's decision: ${verb} "${u.title}".${note ? " Dave's note: " + note : ''} ${jobOf(u.outbox) ? 'The Mac mini does this by itself; do nothing, just note it.' : act === 'approved' ? 'Go ahead and do it; post the result.' : 'Do not proceed. Suggest an alternative if useful.'} Note the decision in your update.` };
     Object.assign(u, { done: true, decision: act, decisionNote: note, decidedAt: ts });
     return { id, decision: act };
   }));
@@ -119,7 +137,7 @@ else if (cmd === 'outbox') {
   // Sends waiting on Dave: decided ones come back with decision approved/rejected.
   if (hasRemote()) git('pull', '--rebase', '-q', 'origin', 'main');
   const d = await load();
-  out(Object.entries(d.updates).filter(([, u]) => u.outbox && !u.outboxDone).map(([id, u]) => ({ id, outbox: u.outbox, decision: u.decision || null, note: u.decisionNote || '' })));
+  out(Object.entries(d.updates).filter(([, u]) => u.outbox && !u.outboxDone).map(([id, u]) => ({ id, agent: u.agent, outbox: u.outbox, decision: u.decision || null, note: u.decisionNote || '', ...(jobOf(u.outbox) ? { cardMatches: jobCard(jobOf(u.outbox)).body === u.body } : {}) })));
 }
 else if (cmd === 'outbox-done') {
   const [id, result] = args;
@@ -158,6 +176,7 @@ else if (cmd === 'post') {
     const now = Date.now(); const ids = [];
     list.forEach((u, i) => {
       if (!AGENTS.includes(u.agent) || !u.title) return;
+      const job = jobOf(u.outbox); if (job) Object.assign(u, jobCard(job), { kind: 'decision' });
       const id = `u${now + i}-${u.agent}`; ids.push(id);
       d.updates[id] = { agent: u.agent, kind: KINDS.includes(u.kind) ? u.kind : 'update', title: String(u.title).slice(0, 140), body: String(u.body || '').slice(0, 4000), ts: now + i, needsDave: !!u.needsDave, done: false, source: u.source || 'claude-code', ...(u.outbox ? { outbox: String(u.outbox), needsDave: !(() => { try { const o = JSON.parse(u.outbox); return o.auto && o.type === 'wa' && o.phone === '919611442107'; } catch { return false; } })() } : {}) };
       if (d.updates[id].needsDave && !/\?/.test(d.updates[id].title)) d.updates[id].title = ('Approve: ' + d.updates[id].title.replace(/[.!:;\s]+$/, '') + '?').slice(0, 140);
