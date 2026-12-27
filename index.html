@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1798402756">
+<meta name="hq-build" content="1798412495">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -60,6 +60,7 @@ main .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:
 @media(max-width:900px){main .wrap{grid-template-columns:minmax(0,1fr)}}
 h2{font-size:24px;padding-bottom:10px;border-bottom:4px solid var(--line);margin-bottom:16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 h2 small{font:500 14px Archivo,sans-serif;color:var(--mute)}
+.needh{display:flex;align-items:baseline;gap:8px}.needh #clearneeds{margin-left:auto}
 #team{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .card{border:2px solid var(--line);padding:14px 14px 12px;background:var(--bg);cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:6px;min-height:178px}
 .card:hover,.card[aria-pressed=true]{background:var(--soft)}
@@ -315,7 +316,7 @@ html{scrollbar-color:var(--red) transparent}
   </section>
 
   <aside>
-    <h2>Needs you <small id="needct"></small></h2>
+    <h2 class="needh">Needs you <small id="needct"></small><button type="button" class="lnk" id="clearneeds" hidden>Clear all</button></h2>
     <ul id="needs"><li class="empty" style="border:0;padding:0">Nothing waiting.</li></ul>
 
 
@@ -413,7 +414,7 @@ function renderFeed(){
   $('chathead').firstChild.textContent='Chat with '+(agent(sel).name||'')+' ';$('feedct').textContent=agent(sel).title||'';
   try{localStorage.setItem('hq.seen.'+(sel||'team'),String(Date.now()))}catch{}
   const need=updates.filter(u=>u.needsDave&&!u.done);
-  $('needct').textContent=need.length?need.length+' open':'';
+  $('needct').textContent=need.length?need.length+' open':'';$('clearneeds').hidden=!need.length;
   const kept={},foc=document.activeElement?.id;document.querySelectorAll('#needs textarea').forEach(t=>kept[t.id]=t.value);
   $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(qT(u.title))}</strong></p><button type="button" class="ctx" data-ctx="${esc(u.id)}" data-a="${esc(u.agent)}">See it in ${esc(agent(u.agent).name)}'s chat ›</button>
     <label class="role" for="dn-${esc(u.id)}">Note for ${esc(agent(u.agent).name)} (optional)</label><textarea id="dn-${esc(u.id)}" placeholder="e.g. Yes, but keep it under 30 minutes"></textarea>
@@ -615,6 +616,13 @@ Mac mini work (loading or changing EVA campaigns, reading or writing files, Apol
     if(mcp)notion('notion-create-pages',{parent:{type:'data_source_id',data_source_id:INBOX.replace('collection://','')},allow_async:false,pages:[{properties:{Message:body.slice(0,1900),To:to,TS:ts,Status:'New',DashId:id}}]}).then(r=>{const u=r?.pages?.[0]?.url;if(u)db.doc('inbox/'+id).update({notionUrl:u})}).catch(err=>console.log('[HQ] Notion copy failed',err?.code||err));
   }
   // Approve / Reject: tell the agent, record the decision, clear the item, start the engine.
+  // Clear all: hides every open item WITHOUT approving or rejecting it. Nothing is sent. Two taps, so it never fires by accident.
+  let clearArm=0;
+  $('clearneeds').addEventListener('click',async()=>{const b=$('clearneeds'),open=updates.filter(u=>u.needsDave&&!u.done);if(!open.length)return;
+    if(Date.now()-clearArm>4000){clearArm=Date.now();b.textContent=`Tap again to clear ${open.length} (nothing is approved)`;setTimeout(()=>{if(Date.now()-clearArm>=4000)b.textContent='Clear all'},4100);return}
+    clearArm=0;b.disabled=true;b.textContent='Clearing…';
+    try{await Promise.all(open.map(u=>db.doc('updates/'+u.id).update({done:true,cleared:true,clearedAt:Date.now()})));b.textContent='Clear all'}
+    catch(err){b.textContent='Could not clear, try again'}finally{b.disabled=false}});
   $('needs').addEventListener('click',async e=>{const cx=e.target.closest('[data-ctx]');
   if(cx||(!e.target.closest('button,textarea,label,input,a')&&e.target.closest('li[data-id]'))){const li=e.target.closest('li[data-id]'),u=updates.find(x=>x.id===li.dataset.id);if(u)openChat(u.agent,u.id);return}
   const b=e.target.closest('[data-act]');if(!b)return;
