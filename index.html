@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1798879382">
+<meta name="hq-build" content="1798885074">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -254,6 +254,9 @@ footer{border-top:4px solid var(--line);padding:16px 0 28px;font-size:13px;color
 html{scrollbar-color:var(--red) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--red);border-radius:10px;border:2px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:#c80026}
+.board{margin:.5em 0;padding:.55em .7em;border-left:3px solid #999;background:rgba(127,127,127,.08);border-radius:4px;font-size:.88em;line-height:1.4}
+.board span{display:block;margin-top:.2em}.board .risk{opacity:.85}.board .who{opacity:.6;font-size:.9em}
+.board.b-yes{border-color:#2e8b57}.board.b-no{border-color:#c0392b}.board.b-change{border-color:#d4a017}
 </style>
 <link rel="stylesheet" href="assets/flow.css?v=202701021413">
 </head>
@@ -411,7 +414,7 @@ function renderFeed(){
     const time=new Date(t).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'});
     if(m)return sep+`<li class="msg me"><p class="body">${linkify(m.body)}</p><div class="meta">${m.to==='all'?'To the whole team · ':''}${time}${m.mac?' · Mac mini':''} · ${m.read?'Answered':'Waiting'}</div></li>`;
     const a=agent(u.agent),tag=u.needsDave&&u.done?'Decided':u.kind!=='update'?kinds[u.kind]:'';
-    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub"><h4>${esc(u.title)}</h4><div class="body md">${md(u.body)}</div>${(u.body||'').length>420||(u.body||'').split('\n').length>9?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
+    return sep+`<li class="msg them${openU.has(u.id)?' open':''}" data-u="${esc(u.id)}"><span class="mono">${esc((a.name||'?')[0])}</span><div class="bub"><h4>${esc(u.title)}</h4><div class="body md">${md(u.body)}</div>${boardB(u)}${(u.body||'').length>420||(u.body||'').split('\n').length>9?`<span class="more">${openU.has(u.id)?'Show less':'Read more'}</span>`:''}<div class="meta"><span>${time}</span>${tag?`<span class="tag ${esc(u.kind)}">${esc(tag)}</span>`:''}${u.decision?`<span class="dec ${esc(u.decision)}">${u.decision==='approved'?'You approved':'You rejected'}</span>`:''}</div>${u.decisionNote?`<p class="meta">Your note: ${esc(u.decisionNote)}</p>`:''}</div></li>`;
   }).join(''):`<li class="empty">${sel?'No messages with '+esc(agent(sel).name)+' yet. Say hello below.':'No updates yet.'}</li>`;
   if(stick)box.scrollTop=box.scrollHeight;
   requestAnimationFrame(()=>typeof fabCheck==='function'&&fabCheck());
@@ -422,11 +425,12 @@ function renderFeed(){
   const need=updates.filter(u=>u.needsDave&&!u.done);
   $('needct').textContent=need.length?need.length+' open':'';$('clearneeds').hidden=!need.length;
   const kept={},foc=document.activeElement?.id;document.querySelectorAll('#needs textarea').forEach(t=>kept[t.id]=t.value);
-  $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(qT(u.title))}</strong></p><button type="button" class="ctx" data-ctx="${esc(u.id)}" data-a="${esc(u.agent)}">See it in ${esc(agent(u.agent).name)}'s chat ›</button>
+  $('needs').innerHTML=need.length?need.map(u=>`<li data-id="${esc(u.id)}"><div class="who">${esc(agent(u.agent).name)} · ${esc(ago(u.ts))}</div><p><strong>${esc(qT(u.title))}</strong></p>${boardB(u)}<button type="button" class="ctx" data-ctx="${esc(u.id)}" data-a="${esc(u.agent)}">See it in ${esc(agent(u.agent).name)}'s chat ›</button>
     <label class="role" for="dn-${esc(u.id)}">Note for ${esc(agent(u.agent).name)} (optional)</label><textarea id="dn-${esc(u.id)}" placeholder="e.g. Yes, but keep it under 30 minutes"></textarea>
     <div class="acts"><button class="btn sm ok" data-act="approved">Approve</button><button class="btn sm no" data-act="rejected">Reject</button><button class="lnk" data-act="done">Just mark done</button></div></li>`).join(''):'<li class="empty" style="border:0;padding:0">Nothing waiting.</li>';
   for(const [id,v] of Object.entries(kept)){const t=$(id);if(t)t.value=v}if(foc&&$(foc))$(foc).focus();
 }
+const boardB=u=>{const b=u.board;if(!b)return'';const L={yes:'Board leans yes',no:'Board leans no',change:'Board: yes, with changes'}[b.lean]||'Board';return `<div class="board b-${esc(b.lean)}"><b>${esc(L)}</b>${b.score?` · ${esc(b.score)}`:''}${b.summary?`<span>${esc(b.summary)}</span>`:''}${b.risk?`<span class="risk">Main risk: ${esc(b.risk)}</span>`:''}<span class="who">${esc(b.seats||'')} · advice only, you decide</span></div>`};
 function sendLabel(){$('sendbtn').textContent='Send to team'}
 $('to').addEventListener('change',sendLabel);
 // ---------- Lead pipeline (prospect database from the Mac mini, shown by stage) ----------
@@ -620,6 +624,7 @@ Mac mini work (loading or changing EVA campaigns, reading or writing files, Apol
   setInterval(sync,300000);
 
   async function sendMsg(to,body,mac){
+    if(/^\s*board\b/i.test(body))mac=true;   // "Board, ..." is answered by the Board on the Mac mini
     const ts=Date.now(),id='m'+ts;await db.doc('inbox/'+id).set({to,body,ts,read:false,...(mac?{mac:true}:{})});
     if(mcp)notion('notion-create-pages',{parent:{type:'data_source_id',data_source_id:INBOX.replace('collection://','')},allow_async:false,pages:[{properties:{Message:body.slice(0,1900),To:to,TS:ts,Status:'New',DashId:id}}]}).then(r=>{const u=r?.pages?.[0]?.url;if(u)db.doc('inbox/'+id).update({notionUrl:u})}).catch(err=>console.log('[HQ] Notion copy failed',err?.code||err));
   }

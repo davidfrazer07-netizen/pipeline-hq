@@ -3,6 +3,7 @@
 //   node hq.mjs show                        team cards and open "needs Dave" items (JSON)
 //   node hq.mjs post '<json array>'         add updates: [{agent, kind, title, body, needsDave}]
 //   node hq.mjs card <agent> '<json>'       update a card: {status, statusText, focus}
+//   node hq.mjs board <updateId> '<json>'   add the Board's advice to a card: {lean, call, score, risk, summary, seats}
 //   node hq.mjs read <msgId> [...]          mark messages answered
 //   node hq.mjs done <updateId> [...]       mark "needs Dave" items done
 //   node hq.mjs knowledge                   sync ~/Projects/pipeline-cxo/KNOWLEDGE.md into HQ (encrypted)
@@ -188,6 +189,13 @@ else if (cmd === 'post') {
 else if (cmd === 'card') {
   const [agent, json] = args; if (!AGENTS.includes(agent)) die('unknown agent');
   out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus', 'kind', 'lane', 'name', 'title'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
+}
+else if (cmd === 'board') {
+  // The Board (Roast Room) adds its advice to a card. Advice only: it can never approve, reject, close or send (Dave, 2 Jan 2027).
+  const [id, json] = args; const b = JSON.parse(json || '{}');
+  const lean = ['yes', 'no', 'change'].includes(b.lean) ? b.lean : 'change';
+  const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
+  out(await change(`HQ: board on ${id}`, (d) => { const u = d.updates[id]; if (!u) die('no such card'); u.board = { lean, call: clip(b.call, 160), score: clip(b.score, 40), risk: clip(b.risk, 240), summary: clip(b.summary, 500), seats: clip(b.seats, 120), mode: clip(b.mode || 'quick', 10), ts: Date.now() }; return { id, board: u.board }; }));
 }
 else if (cmd === 'uncard') {
   const [id, to = 'ceo'] = args; if (!id || AGENTS.includes(id)) die('usage: uncard <old agent id> [move inbox to]');
