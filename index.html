@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1798885074">
+<meta name="hq-build" content="1798885610">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -379,7 +379,7 @@ function md(src){
     o+='<p>'+inl(t)+'</p>';i++}
   return o}
 // Agents whose work needs real web digging: their chat always runs on the Mac mini (Claude Code), not the free cloud engine.
-const MACONLY=new Set(['leads']);
+const MACONLY=new Set(['leads','board']);
 // Needs-you titles are always a question Dave can answer.
 var qT=window.qT=(t=>/\?/.test(t)?t:'Approve: '+t.replace(/[.!:;\s]+$/,'')+'?');
 let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ceo'}catch{return 'ceo'}})(),inbox=[];

@@ -44,7 +44,7 @@ const PASS = process.env.HQ_PASSPHRASE || (() => {
   try { return execFileSync('security', ['find-generic-password', '-s', 'eva-passphrase', '-w'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
   catch { die('Passphrase not in Keychain (item eva-passphrase)'); }
 })();
-const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research', 'sherlock'];
+const AGENTS = ['ceo', 'cro', 'cmo', 'cfo', 'cto', 'coo', 'leads', 'research', 'sherlock', 'board'];   // board = the Roast Room council, advice only (2 Jan 2027)
 const KINDS = ['update', 'decision', 'lead', 'research', 'meeting'];
 const load = async () => existsSync(FILE) ? decryptJSON(JSON.parse(await readFile(FILE, 'utf8')), PASS) : { team: {}, updates: {}, inbox: {} };
 const hasRemote = () => { try { return !!git('remote'); } catch { return false; } };
@@ -188,7 +188,7 @@ else if (cmd === 'post') {
 }
 else if (cmd === 'card') {
   const [agent, json] = args; if (!AGENTS.includes(agent)) die('unknown agent');
-  out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus', 'kind', 'lane', 'name', 'title'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
+  out(await change(`HQ: card ${agent}`, (d) => { const c = JSON.parse(json || '{}'); d.team[agent] = { ...d.team[agent], ...['status', 'statusText', 'focus', 'kind', 'lane', 'name', 'title', 'order'].reduce((o, k) => (c[k] != null ? { ...o, [k]: String(c[k]) } : o), {}), lastUpdate: Date.now() }; return d.team[agent]; }));
 }
 else if (cmd === 'board') {
   // The Board (Roast Room) adds its advice to a card. Advice only: it can never approve, reject, close or send (Dave, 2 Jan 2027).
