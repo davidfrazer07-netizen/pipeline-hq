@@ -1,0 +1,53 @@
+/* Team map: who is passing work to whom, drawn from real HQ activity only. */
+#flowsec{max-width:1240px;margin:0 auto;padding:20px 20px 0}
+#flowsec h2{margin-bottom:12px}
+#flowbox{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#flow{position:relative;height:440px;background:var(--soft);border-radius:4px;overflow:hidden}
+#flow svg{position:absolute;inset:0;width:100%;height:100%}
+#flow path{fill:none;stroke:color-mix(in srgb,var(--ink) 14%,transparent);stroke-width:1.5}
+#flow path.peer{stroke:color-mix(in srgb,var(--ink) 38%,transparent);stroke-dasharray:3 5}
+#flow path.on{stroke:var(--red);stroke-width:2.5;stroke-dasharray:none}
+#flow circle{fill:var(--red)}
+.node{position:absolute;transform:translate(-50%,-22px);width:72px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0;border:0;background:none;color:var(--ink);font:700 12px/1.2 Archivo,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.node .mono{position:relative;width:44px;height:44px;border-radius:50%;font-size:17px;border:2px solid var(--ink)}
+.node.spec .mono{background:var(--bg);color:var(--ink)}
+.node.me .mono{background:var(--red);border-color:var(--red);color:#fff;width:60px;height:60px;font-size:16px}
+.node.me{transform:translate(-50%,-30px)}
+.node.mac .mono{border-radius:4px}
+.node small{font:500 11px/1.2 Archivo,sans-serif;color:var(--mute);white-space:nowrap}
+.node.hit .mono{outline:3px solid var(--red);outline-offset:2px}
+.node .n{position:absolute;top:-6px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font:700 11px/20px Archivo,sans-serif}
+.node.busy small{color:var(--red);font-weight:700}
+.node.busy small::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px}
+@media(prefers-reduced-motion:no-preference){.node.busy small::before{animation:blink 1.4s ease-in-out infinite}}
+#flowlog{list-style:none;margin:0;padding:0}
+#flowlog button{display:block;width:100%;text-align:left;border:0;border-radius:4px;background:none;color:var(--ink);font:500 13px/1.4 Archivo,sans-serif;padding:7px 10px;cursor:pointer;min-height:44px}
+#flowlog li.on button{background:var(--soft)}
+#flowlog b{font-weight:700}#flowlog span{display:block;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#flowkey{margin:8px 0 0;font-size:12px;color:var(--mute)}
+@media(max-width:699px){#flowlog li:nth-child(n+4){display:none}}
+@media(min-width:900px){#flowbox{grid-template-columns:minmax(0,1fr) 300px}#flow{height:470px}#flowlog li:nth-child(n+10){display:none}}
+body.widget #flowsec{display:none}
+/* Tablet (iPad mini and up): use the whole screen, approvals first when held upright. */
+@media(min-width:700px) and (max-width:1366px){
+  .wrap,#flowsec{max-width:none;padding-left:16px;padding-right:16px}
+  main .wrap{gap:20px;padding-top:20px}
+  #team{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  #thread .msg{max-width:min(720px,90%)}
+}
+@media(min-width:700px) and (max-width:900px){
+  #flow{height:460px}
+  #flowlog{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+  #flowlog li:nth-child(n+7){display:none}
+  main .wrap>aside{order:-1}
+  #needs{max-height:46vh;overflow:auto}
+}
+@media(min-width:901px) and (max-width:1366px){main .wrap{grid-template-columns:minmax(0,1fr) minmax(0,360px)}}
+
+@media(min-width:700px) and (max-width:1366px){
+  header{padding:max(12px,env(safe-area-inset-top)) 0 12px}
+  header h1{font-size:30px}header .wrap{align-items:center;flex-wrap:nowrap}
+  .eng{flex-direction:row;align-items:center;gap:10px}
+  .eng .btn.big{min-height:40px}
+  #flowsec{padding-top:14px}
+}

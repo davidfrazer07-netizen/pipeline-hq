@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="hq-build" content="1798468187">
+<meta name="hq-build" content="1798879382">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pipeline & Co. HQ</title>
 <meta name="description" content="A live team dashboard for an AI executive team and two specialist agents. Shows each agent's status and current focus as cards, a list of items waiting on the founder, a running feed of updates that refreshes on its own, a box for sending a note to the team and a Start engine button that gets answers right away. Installs as a compact desktop widget with menu bar status, alerts and reminders. A blinking red dot beside Live shows the team is connected. Black and white with a red accent, like a newsroom wire.">
@@ -255,6 +255,7 @@ html{scrollbar-color:var(--red) transparent}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--red);border-radius:10px;border:2px solid var(--bg)}::-webkit-scrollbar-thumb:hover{background:#c80026}
 </style>
+<link rel="stylesheet" href="assets/flow.css?v=202701021413">
 </head>
 <body>
 <form id="login" hidden>
@@ -284,6 +285,12 @@ html{scrollbar-color:var(--red) transparent}
   <div class="wh"><h1>Pipeline <b>&amp;</b> Co.</h1><div id="msum">Loading the team…</div></div>
   <ul id="mini"></ul>
   <div class="wf"><button id="mengine" class="btn pri" type="button">Start engine</button><button id="alerts" class="btn" type="button" hidden>Turn on alerts</button><button id="pin" class="btn" type="button">Keep on top</button><button id="expand" class="btn" type="button">Full view</button></div>
+</section>
+
+<section id="flowsec" aria-label="Team map">
+  <h2>Team at work <small id="flowct"></small></h2>
+  <div id="flowbox"><div id="flow"><svg aria-hidden="true"></svg></div><ol id="flowlog"></ol></div>
+  <p id="flowkey">Moving dot: a real message or update, replayed. Dashed line: one agent named another this week. Red number: waiting on you.</p>
 </section>
 
 <main><div class="wrap">
@@ -377,7 +384,7 @@ let team=[],updates=[],sel=(()=>{try{return localStorage.getItem('hq.chat')||'ce
 // Unread: an agent posted since you last had their chat open. First visit counts everything as read.
 function isUnread(id){let seen;try{seen=localStorage.getItem('hq.seen.'+id)}catch{}if(seen==null){try{localStorage.setItem('hq.seen.'+id,String(Date.now()))}catch{}return false}return updates.some(u=>u.agent===id&&u.ts>+seen)}
 function renderTeam(){
-  window.hqState={team,updates};window.hqHook?.();
+  window.hqState={team,updates,inbox};window.hqHook?.();window.hqFlow?.();
   const t=[...team].sort((a,b)=>(a.order??99)-(b.order??99));
   $('teamct').textContent=t.length?t.length+' agents':'';
   if(!t.length){$('team').innerHTML='<p class="empty">No agents yet.</p>';return}
@@ -394,7 +401,7 @@ function agent(id){return team.find(a=>a.id===id)||{name:id||'?',title:''}}
 const openU=new Set();
 let lastThread=null;
 function renderFeed(){
-  window.hqState={team,updates};window.hqHook?.();
+  window.hqState={team,updates,inbox};window.hqHook?.();window.hqFlow?.();
   const ib=inbox;
   const items=[...updates.filter(u=>!sel||u.agent===sel).map(u=>({t:u.ts,u})),...ib.filter(m=>m.to===sel||m.to==='all').map(m=>({t:m.ts,m}))].sort((a,b)=>a.t-b.t).slice(-80);
   const box=$('thread'),stick=lastThread!==sel||box.scrollHeight-box.scrollTop-box.clientHeight<80;
@@ -464,6 +471,7 @@ function openChat(id,uid){sel=id;try{localStorage.setItem('hq.chat',sel)}catch{}
   const li=uid&&$('thread').querySelector(`[data-u="${CSS.escape(uid)}"]`);
   if(li){li.scrollIntoView({behavior:'smooth',block:'center'});li.classList.remove('flash');void li.offsetWidth;li.classList.add('flash')}
   else $('feedsec').scrollIntoView({behavior:'smooth',block:'start'})}
+window.hqOpenChat=openChat;
 $('team').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;openChat(c.dataset.id)});
 $('thread').addEventListener('click',e=>{if(e.target.closest('a'))return;const li=e.target.closest('li.them');if(!li||getSelection().toString())return;const id=li.dataset.u;openU.has(id)?openU.delete(id):openU.add(id);li.classList.toggle('open');const m=li.querySelector('.more');if(m)m.textContent=li.classList.contains('open')?'Show less':'Read more'});
 // Hide the team button while a person's chat box is on screen, so it never covers Send.
@@ -820,6 +828,7 @@ At most 6 updates.`;
 })();
 }
 </script>
-<script type="module" src="assets/hq.js?v=202612281457"></script>
+<script src="assets/flow.js?v=202701021413"></script>
+<script type="module" src="assets/hq.js?v=202701021413"></script>
 </body>
 </html>
